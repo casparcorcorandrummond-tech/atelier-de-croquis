@@ -4,10 +4,37 @@ export const SURF = ['ouvert', 'eau', 'foret', 'lande', 'vigne', 'urbain', 'acti
 export const LINE = ['autoroute', 'route_principale', 'route_secondaire', 'voie_ferree', 'cours_eau', 'batiment', 'pente20', 'pente50', 'texte'] as const;
 const S = SURF.length, C = S + LINE.length;
 const cache = new Map<string, Promise<ort.InferenceSession>>();
-export function session(url: string, base: string): Promise<ort.InferenceSession> {
-  ort.env.wasm.wasmPaths = { wasm: base + 'ort/ort-wasm-simd-threaded.wasm', mjs: base + 'ort/ort-wasm-simd-threaded.mjs' };
+/** Charge le binaire en asynchrone avant ONNX : certains navigateurs bloquent
+ * la requête XMLHttpRequest synchrone d'Emscripten au sein d'un Worker. */
+export async function chargerWasm(url: string, request: typeof fetch = fetch): Promise<Uint8Array> {
+  let cause: unknown;
+  for (const cache of ['default', 'reload'] as const) {
+    try {
+      const r = await request(url, { cache });
+      if (!r.ok) throw Error(`HTTP ${r.status}`);
+      const b = new Uint8Array(await r.arrayBuffer());
+      if (b.length < 8 || b[0] !== 0 || b[1] !== 97 || b[2] !== 115 || b[3] !== 109) throw Error('fichier WebAssembly incomplet ou invalide');
+      return b;
+    } catch (e) { cause = e; }
+  }
+  throw Error(`Impossible de charger le moteur de lecture (${cause instanceof Error ? cause.message : String(cause)}). Vérifiez votre connexion, puis réessayez. Si le problème persiste, ouvrez le site dans Safari, Firefox ou Chrome plutôt que dans un navigateur intégré.`);
+}
+let moteur: Promise<void> | null = null;
+async function preparerMoteur(base: string): Promise<void> {
+  const wasm = base + 'ort/ort-wasm-simd-threaded.wasm', mjs = base + 'ort/ort-wasm-simd-threaded.mjs';
   ort.env.wasm.numThreads = (globalThis as any).crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-  let p = cache.get(url); if (!p) { p = ort.InferenceSession.create(url, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }); p.catch(() => cache.delete(url)); cache.set(url, p); } return p;
+  ort.env.wasm.proxy = false;
+  ort.env.wasm.wasmPaths = { wasm, mjs };
+  ort.env.wasm.wasmBinary = await chargerWasm(wasm);
+}
+export function session(url: string, base: string): Promise<ort.InferenceSession> {
+  let p = cache.get(url);
+  if (!p) {
+    moteur ??= preparerMoteur(base).catch(e => { moteur = null; throw e; });
+    p = moteur.then(() => ort.InferenceSession.create(url, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }));
+    p.catch(() => cache.delete(url)); cache.set(url, p);
+  }
+  return p;
 }
 /** Inférence par tuiles recouvrantes, fondues par une fenêtre pyramidale. Sortie à demi-résolution. */
 export async function infer(img: ImageData, sess: ort.InferenceSession, onP: (f: number) => void, T = 448, ov = 64): Promise<Grid> {
