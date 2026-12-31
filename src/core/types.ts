@@ -27,7 +27,9 @@ export interface Feature {
 export interface LegendItem { id: string; part: string; label: string; fig: string; color?: string; why: string; hidden?: boolean }
 export interface LegendPart { id: string; title: string }
 export interface Georef { a: number; b: number; tx: number; ty: number; mPerPx: number; rotDeg: number; rmsPx: number; n: number; err?: number; source: 'communes' | 'manuel' | 'metadonnees' }
-export interface Observation { id: string; text: string; measure?: string; conf: number; status: Status; refs: string[] }
+export interface Observation { id: string; text: string; measure?: string; conf: number; status: Status; refs: string[]; part?: string }
+/** Ce que la simplification a retiré sans en garder le tracé : compté et motivé, jamais passé sous silence. */
+export interface Omission { cat: string; motif: string; n: number }
 export interface Interpretation {
   title: string; problematique: string; parts: LegendPart[]; items: LegendItem[];
   observations: Observation[]; uncertainties: string[]; situation: string;
@@ -36,7 +38,7 @@ export interface Interpretation {
 export interface Project {
   v: 2; W: number; H: number; doc: DocType; docConf: number; mode: Mode; place: string; subject: string;
   features: Feature[]; interp: Interpretation; geo: Georef | null; scaleM: { mPerPx: number; source: string } | null;
-  north: { deg: number; source: string } | null; source: string; author: string; style: 'net' | 'crayon'; created: string;
+  north: { deg: number; source: string } | null; source: string; author: string; style: 'net' | 'crayon'; created: string; omissions?: Omission[];
 }
 /** Sortie du réseau, ramenée sur une grille régulière. */
 export interface Grid { w: number; h: number; k: number; surf: Float32Array[]; line: Float32Array[] }

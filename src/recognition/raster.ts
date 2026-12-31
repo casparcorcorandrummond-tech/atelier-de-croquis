@@ -88,7 +88,8 @@ export function thin(m: Uint8Array, w: number, h: number): Uint8Array {
   for (let t = 0; t < 60; t++) { let ch = false; for (const s of [0, 1]) { const D: number[] = []; for (const i of P) { if (!a[i]) continue; const n = [a[i - w], a[i - w + 1], a[i + 1], a[i + w + 1], a[i + w], a[i + w - 1], a[i - 1], a[i - w - 1]]; const B = n[0] + n[1] + n[2] + n[3] + n[4] + n[5] + n[6] + n[7]; if (B < 2 || B > 6) continue; let A = 0; for (let j = 0; j < 8; j++) if (!n[j] && n[(j + 1) & 7]) A++; if (A !== 1) continue; if (s ? (n[0] & n[2] & n[6]) | (n[0] & n[4] & n[6]) : (n[0] & n[2] & n[4]) | (n[2] & n[4] & n[6])) continue; D.push(i); } for (const i of D) a[i] = 0; if (D.length) ch = true; } P = P.filter(i => a[i]); if (!ch) break; }
   return a;
 }
-export interface Net { lines: Pt[][]; nodes: { p: Pt; deg: number }[] }
+/** courts : tronçons nets mais sous la longueur minimale ; miettes : nombre de fragments plus petits encore. */
+export interface Net { lines: Pt[][]; courts: Pt[][]; miettes: number; nodes: { p: Pt; deg: number }[] }
 /** Squelette -> graphe -> tracés continus. gap : distance maximale de raccord (cellules) ; min : longueur minimale. */
 export function traceLines(mask: Uint8Array, w: number, h: number, k: number, opt: { gap: number; min: number; spur: number; eps: number }): Net {
   const a = thin(mask, w, h), nb = (i: number) => { const x = i % w, o: number[] = []; for (const d of [-w, 1, w, -1, -w - 1, -w + 1, w - 1, w + 1]) { const j = i + d; if (j < 0 || j >= a.length || !a[j] || Math.abs(j % w - x) > 1) continue; o.push(j); } return o; };
@@ -111,7 +112,7 @@ export function traceLines(mask: Uint8Array, w: number, h: number, k: number, op
     if (best) { const x = best.a ? L[best.i] : L[best.i].slice().reverse(), y = best.b ? L[best.j].slice().reverse() : L[best.j]; L[best.i] = [...x, ...y]; L.splice(best.j, 1); go = true; }
     if (L.length > 900) { L.sort((a, b) => b.length - a.length); L.length = 900; }
   }
-  return { lines: fairLines(L.filter(l => lineLen(l) >= opt.min * k), w, h, k, opt.eps), nodes };
+  const P = L.map(l => ({ l, n: lineLen(l) / k })); return { lines: fairLines(P.filter(x => x.n >= opt.min).map(x => x.l), w, h, k, opt.eps), courts: P.filter(x => x.n < opt.min && x.n >= opt.min * .4).map(x => rdp(x.l, .5 * k)).filter(l => l.length > 1), miettes: P.filter(x => x.n < opt.min * .4 && x.n > 3).length, nodes };
 }
 /** Mise au net d'un réseau : crochets terminaux retirés, ondulations de la grille lissées, extrémités conduites jusqu'au cadre ou à la ligne rejointe. */
 export function fairLines(L: Pt[][], w: number, h: number, k: number, eps: number): Pt[][] {

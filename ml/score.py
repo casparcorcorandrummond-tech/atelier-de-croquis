@@ -27,6 +27,15 @@ for i in ids:
                 n=max(1,int(np.hypot(*(e-s))/2)); q+= [s+(e-s)*j/n for j in range(n)]
             q=np.array(q).round().astype(int).clip(0,G-1); d=dt[q[:,1],q[:,0]]*mpp; ok=float((d<60).mean()); r.setdefault("ligne_"+o["cat"],[]).append((ok,len(q))); 
             if ok<.3: fab.append((i,o["cat"],round(ok,2),"ligne"))
+    # réseaux : précision (longueur dessinée sur un vrai tracé) et rappel (longueur réelle dessinée), à 60 m près, pour chaque type
+    mpp=meta[k]["mPerPx"]*1600/G; res={}
+    vis=[o for o in P["features"] if not o.get("hidden")]
+    for c,li,eq in(("autoroute",[0],("autoroute","route_principale")),("route_principale",[1],("route_principale","autoroute")),("voie_ferree",[3],("voie_ferree",)),("hydrographie",[4],("cours_eau",))):
+        t=L[...,li].max(-1)>0; m=np.zeros((G,G),np.uint8)
+        for o in vis:
+            if o["kind"]=="line" and o["cat"] in eq: cv2.polylines(m,[np.round(np.array(o["rings"][0])*f).astype(np.int32)],False,1)
+            elif c=="hydrographie" and o["kind"]=="zone" and o["cat"] in("plan_eau","mer","estran"): cv2.fillPoly(m,pts(o["rings"]),1,cv2.LINE_8,4)
+        if t.sum()>=400: res[c]=round(float((cv2.distanceTransform(1-m,cv2.DIST_L2,3)[t]*mpp<60).mean()),3); tot["R "+c].append(res[c])
     # rappel : part du réseau réel (autoroutes, voies ferrées) à moins de 60 m d'un tracé dessiné
     mpp=meta[k]["mPerPx"]*1600/G; rc={}
     for c,li in(("autoroute",0),("voie_ferree",3)):
@@ -37,6 +46,11 @@ for i in ids:
             if o["kind"]=="line" and not o.get("hidden") and o["cat"] in((c,"route_principale") if c=="autoroute" else (c,)): cv2.polylines(m,[np.round(np.array(o["rings"][0])*f).astype(np.int32)],False,1)
         rc[c]=round(float((cv2.distanceTransform(1-m,cv2.DIST_L2,3)[t]*mpp<60).mean()),2)
         tot["rappel "+c].append(rc[c])
+    ref=gg!=255; cov=float((pred[ref]!=255).mean()); full=float((gg[ref]==pred[ref]).mean()); tot["couverture"].append(cov); tot["exactitude, omissions comptées fausses"].append(full)
+    for c,n in((0,"ouvert"),(1,"eau"),(2,"foret"),(4,"vigne"),(5,"bati"),(7,"estran")):
+        a=ref&(gg==c); b=ref&(pred==c); x=float((a&b).sum())
+        if (gg==c).mean()>.02: tot["R surface "+n].append(x/a.sum())
+        if b.mean()>.005: tot["P surface "+n].append(x/b.sum())
     v=(gg!=255)&(pred!=255); acc=float((gg[v]==pred[v]).mean()); I={}
     for c,n in((0,"ouvert"),(1,"eau"),(2,"foret"),(4,"vigne"),(5,"bati"),(7,"estran")):
         u=((gg==c)|(pred==c))&v; 
@@ -45,6 +59,8 @@ for i in ids:
     ge=P["scaleM"]; W=P["W"]; true=meta[k]["mPerPx"]*1600/W; es=None if not ge else round(100*(ge["mPerPx"]/true-1),1)
     print(f"{i:22s} exact={acc:.2f} IoU={I} lignes={li} rappel={rc} surfaces={nz} sans_support={bad} échelle={'—' if es is None else f'{es:+}%'}")
     tot["acc"].append(acc); tot["cal"].append(es is not None); tot["bad"].append(bad); tot["nz"].append(nz)
+    no=P.get("north"); tot["nord affiché"].append(no is not None)
+    if no: tot["erreur nord (degrés)"].append(abs(no["deg"]))
     if es is not None: tot["es"].append(abs(es))
     for a,b in I.items(): tot["IoU "+a].append(b)
     for a,b in li.items(): tot["préc. "+a].append(b)

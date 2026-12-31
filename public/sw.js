@@ -1,5 +1,5 @@
 // Cache local : après une première utilisation, l'outil fonctionne hors connexion.
-const C = 'croquis-v2.0.1', FIXE = /\/assets\//, VERIF = /\/(ort|ocr|models|data)\//;
+const C = 'croquis-v2.1.0', FIXE = /\/assets\//, VERIF = /\/(ort|ocr|models|data)\//;
 const stock = async (c, q) => { const r = await fetch(q); if (r.ok) await c.put(q, r.clone()); return r; };
 // Page, scripts, styles et polices : chargés avant que ce script ne prenne la main, donc mis en cache à l'installation.
 const prepare = async () => {

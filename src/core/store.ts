@@ -19,6 +19,7 @@ export function validate(p: any): Project {
   if (!I.uncertainties.every((x: any) => str(x)) || !I.errors.every((x: any) => str(x)) || !I.observations.every((x: any) => x && str(x.text) && sta(x.status)) || !I.items.every((x: any) => st(x.why)) || !I.vocabulary.every((x: any) => x && str(x.term) && str(x.def)) || !I.questions.every((x: any) => x && str(x.q) && str(x.a, 20000)) || !I.plan.every((x: any) => x && str(x.title) && Array.isArray(x.points) && x.points.every((y: any) => str(y)))) ko();
   if (!p.features.every((f: any) => str(f.evidence, 20000) && sta(f.status) && ['segmentation', 'graphe', 'ocr', 'referentiel', 'calcul', 'manuel'].includes(f.method) && f.conf >= 0 && f.conf <= 1 && st(f.name))) ko();
   for (const L of [p.features, I.items, I.parts]) if (new Set(L.map((x: any) => x.id)).size !== L.length) ko();
+  if (p.omissions !== undefined && !(Array.isArray(p.omissions) && p.omissions.length < 500 && p.omissions.every((o: any) => o && str(o.cat) && str(o.motif) && num(o.n)))) ko();
   if (p.scaleM && !str(p.scaleM.source) || p.north && !str(p.north.source)) ko(); if (p.geo && !['a', 'b', 'tx', 'ty', 'mPerPx', 'rotDeg'].every(k => num(p.geo[k]))) ko();
   if (p.scaleM !== null && !(p.scaleM && num(p.scaleM.mPerPx) && p.scaleM.mPerPx > 0) || p.north !== null && !(p.north && num(p.north.deg)) || !['net', 'crayon'].includes(p.style)) ko(); return p as Project;
 }
