@@ -2,7 +2,8 @@ node_modules
 dist
 __pycache__
 *.pyc
-data/
+/data/
+/ml/data/
 .venv
 test-results
 public/ort
