@@ -1,17 +1,42 @@
 # Atelier de croquis
 
-Outil web gratuit qui transforme une carte topographique, un plan ou une image satellite en croquis de géographie de niveau prépa : titre problématisé, légende en trois parties, zones, axes, figurés ponctuels et flèches.
+Un outil gratuit pour les étudiants de CPGE : déposez une carte topographique IGN ou une photographie aérienne, obtenez un croquis de géographie avec titre, problématique et légende organisée, corrigez-le, téléchargez-le.
 
-## Utilisation
+- **Rien à installer**, ni compte, ni clé, ni paiement.
+- **Votre image ne quitte pas votre appareil** : tout le calcul se fait dans le navigateur.
+- **Chaque tracé a une preuve**, un degré de confiance, et se compare à la carte d'origine.
+- Trois modes : Concours, Détaillé, Khôlle. Exports PDF, PNG, SVG, fiche de révision et modèle à recopier.
 
-1. Déposez une image, recadrez-la si besoin, indiquez le lieu et le sujet.
-2. Créez l'image numérotée, copiez la consigne et donnez-les, avec l'image d'origine, à un assistant qui lit les images. Collez sa réponse : le croquis complet s'affiche.
-3. Corrigez si nécessaire, puis exportez en PNG, PDF ou SVG.
+L'outil vise les exigences des épreuves de géographie, sans validation à ce jour par un jury ou un enseignant. Il n'est affilié ni à l'ENS de Lyon ni à l'IGN. Un croquis proposé est un point de départ à vérifier.
 
-« Tracer les contours seulement » fonctionne sans assistant.
+## Limites principales
 
-## Limites
+- Les SCAN 25 et TOP 25 (accès restreint) **n'ont pas été testés** : les essais portent sur le Plan IGN et sur des imitations de cartes au 1/25 000.
+- L'échelle n'est affichée que si les noms de communes permettent de la calculer ; sinon, l'outil guide un calage en deux clics.
+- Les photographies et les cartes anciennes sont lues moins sûrement.
 
-L'interprétation est une hypothèse, à contrôler avec la carte. Les critères de l'onglet Jury viennent d'extraits des rapports de l'ENS de Lyon. Ce projet n'est affilié ni à l'ENS de Lyon ni à l'IGN.
+Mesures et détail : [VALIDATION_REPORT.md](VALIDATION_REPORT.md), [MODEL_CARD.md](MODEL_CARD.md).
 
-Les images restent dans votre navigateur. La page charge seulement une police depuis Google Fonts.
+## Développement
+
+```bash
+npm ci
+```
+
+```bash
+npm run dev
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run build && npm run e2e
+```
+
+[Architecture](ARCHITECTURE.md) · [Méthodologie](ACADEMIC_METHODOLOGY.md) · [Données](DATASET_REGISTER.md) · [Mise en ligne](DEPLOYMENT.md) · [Sécurité](SECURITY.md) · [État du projet](PROJECT_STATE.md)
+
+## Licences
+
+Code : MIT. Données : © IGN, Licence Ouverte 2.0. Lecture du texte : Tesseract, Apache 2.0.

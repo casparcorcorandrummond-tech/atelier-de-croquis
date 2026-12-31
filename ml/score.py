@@ -4,7 +4,7 @@ from labels import SURF
 from collections import defaultdict
 bench,out=sys.argv[1:3]; ids=sys.argv[3:]; meta=json.load(open(bench+"/meta.json")); G=1024
 CLS={"espace_ouvert":[0,9,10,3,4],"versant_ouvert":[0,3,9,10],"plan_eau":[1],"mer":[1,7],"foret":[2],"foret_pente":[2],"lande":[3],"vigne":[4],"urbain":[5,6],"urbain_dense":[5,6],"activites":[6,5],"estran":[7,1],"glacier":[8]}
-LN={"autoroute":[0,1],"route_principale":[1,0,2],"route_secondaire":[2,1],"voie_ferree":[3],"cours_eau":[4]}
+LN={"autoroute":[0],"route_principale":[1,0],"route_secondaire":[2,1],"voie_ferree":[3],"cours_eau":[4]}
 tot=defaultdict(list); fab=[]
 for i in ids:
     if not os.path.exists(f"{out}/{i}.json"): print(i,"absent"); continue
@@ -27,15 +27,27 @@ for i in ids:
                 n=max(1,int(np.hypot(*(e-s))/2)); q+= [s+(e-s)*j/n for j in range(n)]
             q=np.array(q).round().astype(int).clip(0,G-1); d=dt[q[:,1],q[:,0]]*mpp; ok=float((d<60).mean()); r.setdefault("ligne_"+o["cat"],[]).append((ok,len(q))); 
             if ok<.3: fab.append((i,o["cat"],round(ok,2),"ligne"))
+    # rappel : part du réseau réel (autoroutes, voies ferrées) à moins de 60 m d'un tracé dessiné
+    mpp=meta[k]["mPerPx"]*1600/G; rc={}
+    for c,li in(("autoroute",0),("voie_ferree",3)):
+        t=L[...,li]>0
+        if t.sum()<400: continue
+        m=np.zeros((G,G),np.uint8)
+        for o in P["features"]:
+            if o["kind"]=="line" and not o.get("hidden") and o["cat"] in((c,"route_principale") if c=="autoroute" else (c,)): cv2.polylines(m,[np.round(np.array(o["rings"][0])*f).astype(np.int32)],False,1)
+        rc[c]=round(float((cv2.distanceTransform(1-m,cv2.DIST_L2,3)[t]*mpp<60).mean()),2)
+        tot["rappel "+c].append(rc[c])
     v=(gg!=255)&(pred!=255); acc=float((gg[v]==pred[v]).mean()); I={}
     for c,n in((0,"ouvert"),(1,"eau"),(2,"foret"),(4,"vigne"),(5,"bati"),(7,"estran")):
         u=((gg==c)|(pred==c))&v; 
         if (gg==c).mean()>.02: I[n]=round(float(((gg==c)&(pred==c)&v).sum()/max(1,u.sum())),2)
     li={a[6:]:round(sum(x*n for x,n in b)/sum(n for _,n in b),2) for a,b in r.items()}
     ge=P["geo"]; W=P["W"]; true=meta[k]["mPerPx"]*1600/W; es=None if not ge else round(100*(ge["mPerPx"]/true-1),1)
-    print(f"{i:22s} exact={acc:.2f} IoU={I} lignes={li} surfaces={nz} sans_support={bad} échelle={'—' if es is None else f'{es:+}%'}")
+    print(f"{i:22s} exact={acc:.2f} IoU={I} lignes={li} rappel={rc} surfaces={nz} sans_support={bad} échelle={'—' if es is None else f'{es:+}%'}")
     tot["acc"].append(acc); tot["cal"].append(es is not None); tot["bad"].append(bad); tot["nz"].append(nz)
     if es is not None: tot["es"].append(abs(es))
     for a,b in I.items(): tot["IoU "+a].append(b)
     for a,b in li.items(): tot["préc. "+a].append(b)
 print("MOYENNES",{a:round(float(np.mean(b)),3) for a,b in tot.items()}); print("SANS SUPPORT",fab)
+
+if len(sys.argv)>3: json.dump({"n":len(tot["acc"]),"moyennes":{a:round(float(np.mean(b)),3) for a,b in tot.items()},"sans_support":fab},open(out+"/score.json","w"),ensure_ascii=False,indent=1)

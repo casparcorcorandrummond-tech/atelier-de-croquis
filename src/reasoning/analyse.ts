@@ -40,7 +40,7 @@ export function analyse(g: Grid, mode: Mode, doc: DocType, hints: Hints = {}): A
   const hi = hints.highestSpot ?? null, glOk = gl.length > n * .006 && gp / gl.length > .7 && hi !== null && hi >= 2500;
   if (gl.length && !glOk) { for (const i of gl) { let b = 0; for (let c = 1; c < B.length; c++) if (c !== 8 && B[c][i] > B[b][i]) b = c; L[i] = b; } if (gl.length > n * .006) warnings.push('Une surface évoque un glacier ou un névé, mais aucune altitude supérieure à 2 500 m n’a été lue : elle n’est pas représentée. À vérifier sur la carte.'); }
   const steepP = blur(g.line[6], w, h, sig * 1.6), steep2P = blur(g.line[7], w, h, sig * 1.6), steep = new Uint8Array(n), steep2 = new Uint8Array(n);
-  const relief = doc !== 'photo'; if (relief) for (let i = 0; i < n; i++) { steep[i] = +(steepP[i] > .5); steep2[i] = +(steep2P[i] > .5); }
+  const relief = doc !== 'photo'; if (relief) for (let i = 0; i < n; i++) { steep[i] = +(steepP[i] > .42); steep2[i] = +(steep2P[i] > .5); }
   const s20 = share(steep), s50 = share(steep2), kind = s20 > .42 || s50 > .15 ? 'montagne' : s20 > .08 ? 'contraste' : 'faible';
   // 2. Tamisage : sous le seuil, un objet n'est pas lisible à la main sur une feuille A4
   const f = det ? .0011 : .0035; const mn = (l: number) => n * f * (l === Z.urbain ? .45 : l === Z.activites ? .6 : l === Z.eau ? .35 : l === Z.vigne || l === Z.estran ? .7 : 1);
@@ -65,8 +65,8 @@ export function analyse(g: Grid, mode: Mode, doc: DocType, hints: Hints = {}): A
   if (kind !== 'faible' && fs >= .93) for (let i = 0; i < n; i++) if (S[i] === Z.foret) T[i] = Z.foretPente;
   if (kind !== 'faible') for (let i = 0; i < n; i++) if ((S[i] === Z.ouvert || S[i] === Z.lande) && steep[i]) T[i] = S[i] === Z.lande ? Z.lande : Z.ouvertPente;
   // densité du bâti
-  const bat = blur(g.line[5], w, h, sig * 1.8); let dn = 0, un = 0; for (let i = 0; i < n; i++) if (S[i] === Z.urbain) { un++; if (bat[i] > .3) dn++; }
-  const denseShare = un ? dn / un : 0; if (un > n * .03 && denseShare > .1 && denseShare < .9) for (let i = 0; i < n; i++) if (S[i] === Z.urbain && bat[i] > .3) T[i] = Z.dense;
+  const bat = blur(g.line[5], w, h, sig * 1.8); let dn = 0, un = 0; for (let i = 0; i < n; i++) if (S[i] === Z.urbain) { un++; if (bat[i] > .45) dn++; }
+  const denseShare = un ? dn / un : 0; if (un > n * .03 && denseShare > .1 && denseShare < .9) for (let i = 0; i < n; i++) if (S[i] === Z.urbain && bat[i] > .45) T[i] = Z.dense;
   S = sieve(T, w, h, l => mn(l === Z.dense ? Z.urbain : l === Z.mer ? Z.eau : l));
   // 5. Vectorisation topologique
   const conf = (r: { lab: number; px: number[] }) => { const c = ({ [Z.foretPente]: 2, [Z.ouvertPente]: 0, [Z.dense]: 5, [Z.mer]: 1 } as Record<number, number>)[r.lab] ?? r.lab; let s = 0; for (const i of r.px) s += B[c][i]; return s / r.px.length; };
@@ -75,13 +75,15 @@ export function analyse(g: Grid, mode: Mode, doc: DocType, hints: Hints = {}): A
   for (const r of vectorize(S, w, h, k, det ? .9 : 1.7, 2)) { const [cat, ev] = CAT[r.lab], c = conf(r), a = r.px.length / n; features.push({ id: uid(), cat, kind: 'zone', rings: r.rings, conf: +c.toFixed(2), method: 'segmentation', status: c < .55 ? 'incertain' : 'observe', evidence: `${ev[0].toUpperCase() + ev.slice(1)} ; ${a < .01 ? 'moins de 1' : pct(a)} % de la carte.`, size: a }); }
   // 6. Réseaux
   const net = (c: number, th: number, o: { gap: number; min: number; spur: number }) => { const p = blur(g.line[c], w, h, .8), m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = +(p[i] > th); return { ...traceLines(m, w, h, k, { ...o, eps: det ? .8 : 1.4 }), p }; };
-  const q = det ? .6 : 1; const mo = net(0, .45, { gap: D / 28, min: D / 9 * q, spur: 14 }), ro = net(1, .5, { gap: D / 32, min: D / 6 * q, spur: 14 }), se = net(2, .5, { gap: D / 40, min: D / 5 * q, spur: 12 }), ra = net(3, .5, { gap: D / 22, min: D / 7 * q, spur: 12 });
+  const q = det ? .6 : 1; const mo = net(0, .45, { gap: D / 28, min: D / 9 * q, spur: 14 }), ro = net(1, .5, { gap: D / 32, min: D / 6 * q, spur: 14 }), se = net(2, .5, { gap: D / 40, min: D / 5 * q, spur: 12 }), ra = net(3, .4, { gap: D / 22, min: D / 7 * q, spur: 12 });
   const wide = blur(Float32Array.from(S, v => +(v === Z.eau || v === Z.mer || v === Z.estran)), w, h, 1); const riv = (() => { const p = g.line[4].slice(); for (let i = 0; i < n; i++) if (wide[i] > .5) p[i] = 0; const b = blur(p, w, h, .8), m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = +(b[i] > .45); return { ...traceLines(m, w, h, k, { gap: D / 30, min: D / 7 * q, spur: 12, eps: det ? .8 : 1.4 }), p: b }; })();
   const lconf = (l: Pt[], p: Float32Array) => { let s = 0, c = 0; for (const [x, y] of l) { const X = Math.round(x / k - .5), Y = Math.round(y / k - .5); let b = 0; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const a = X + u, e = Y + v; if (a >= 0 && e >= 0 && a < w && e < h) b = Math.max(b, p[e * w + a]); } s += b; c++; } return s / (c || 1); };
   const addL = (cat: string, N: { lines: Pt[][]; p: Float32Array }, max: number, ev: string) => { const o = N.lines.map(l => ({ l, L: lineLen(l), c: lconf(l, N.p) })).sort((a, b) => b.L * b.c - a.L * a.c).slice(0, max); for (const { l, L, c } of o) features.push({ id: uid(), cat, kind: 'line', rings: [l], conf: +c.toFixed(2), method: 'graphe', status: c < .55 ? 'incertain' : 'observe', evidence: `${ev} ; tracé suivi sur ${pct(L / (D * k))} % de la largeur de la carte.`, size: L }); return o; };
+  const near = (l: Pt[], ref: Pt[][], d: number) => l.filter(p => ref.some(r => r.some(o => dist(o, p) < d))).length / l.length; const dense = (l: Pt[]) => { const o: Pt[] = []; for (let i = 1; i < l.length; i++) { const m = Math.max(1, Math.ceil(dist(l[i - 1], l[i]) / (k * 4))); for (let j = 0; j < m; j++) o.push([l[i - 1][0] + (l[i][0] - l[i - 1][0]) * j / m, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * j / m]); } return o; };
+  // une « autoroute » doit l'emporter nettement sur la route principale le long du tracé ; sinon elle est rétrogradée
+  { const keep: Pt[][] = []; for (const l of mo.lines) { const a = lconf(l, mo.p), b = lconf(l, ro.p); if (a >= .6 && a >= b) keep.push(l); else if (!ro.lines.some(r => near(l, [dense(r)], D * k / 90) > .5)) ro.lines.push(l); } mo.lines = keep; }
   addL('autoroute', mo, det ? 14 : 7, 'Double trait coloré des voies à chaussées séparées');
   // une route principale parallèle et collée à l'autoroute n'apporte rien au croquis
-  const near = (l: Pt[], ref: Pt[][], d: number) => l.filter(p => ref.some(r => r.some(o => dist(o, p) < d))).length / l.length; const dense = (l: Pt[]) => { const o: Pt[] = []; for (let i = 1; i < l.length; i++) { const m = Math.max(1, Math.ceil(dist(l[i - 1], l[i]) / (k * 4))); for (let j = 0; j < m; j++) o.push([l[i - 1][0] + (l[i][0] - l[i - 1][0]) * j / m, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * j / m]); } return o; };
   const mref = mo.lines.map(dense); ro.lines = ro.lines.filter(l => near(l, mref, D * k / 90) < .6); const rref = [...mref, ...ro.lines.map(dense)]; se.lines = se.lines.filter(l => near(l, rref, D * k / 90) < .6);
   addL('route_principale', ro, det ? 22 : 9, 'Trait coloré des routes de liaison');
   if (det || ro.lines.length + mo.lines.length < 3) addL('route_secondaire', se, det ? 22 : 7, 'Trait coloré plus fin des routes secondaires');
