@@ -36,7 +36,7 @@ export function sorties(t: Trame, M: Uint8Array, bande = 5): number[] {
   return components(m, w, h).C.filter(c => c.lab).map(c => { const L = c.px.filter(i => M[i]), e = (i: number) => { const x = i % w, y = (i - x) / w; return Math.min(x, y, w - 1 - x, h - 1 - y); }, mn = Math.min(...L.map(e)), B = L.filter(i => e(i) <= mn + 1), X = B.reduce((s, i) => s + i % w, 0) / B.length, Y = B.reduce((s, i) => s + Math.floor(i / w), 0) / B.length; return B.reduce((b, i) => Math.hypot(i % w - X, Math.floor(i / w) - Y) < Math.hypot(b % w - X, Math.floor(b / w) - Y) ? i : b); });
 }
 /** Un tracé retenu : mailles, part appuyée sur la carte, plus longue lacune (en part de la carte), intérêt. */
-export interface Trace { px: number[]; l: Pt[]; appui: number; lacune: number; note: number; larg?: number; rang?: number }
+export interface Trace { px: number[]; l: Pt[]; appui: number; lacune: number; note: number; larg?: number; rang?: number; relie?: boolean; compte?: number; coupe?: boolean } // relie : le premier point est sur un tracé déjà retenu ; compte : lacune, l'eau comptant pour moitié
 export interface Regle {
   cout: Float32Array;            // coût de traversée d'une maille
   sur: Uint8Array;               // maille appuyée sur la carte
@@ -47,35 +47,57 @@ export interface Regle {
   n: number; min: number; appui?: number; lacune?: number; doublon?: number; libre?: boolean; // libre : peut former un réseau séparé
 }
 /** Arbre d'itinéraires : le meilleur tracé d'abord, puis ceux qui s'y raccordent. Chaque ajout doit apporter une longueur nouvelle et bien appuyée. */
-export function itineraires(t: Trame, S: number[], noyau: number | null, R: Regle): Trace[] {
-  const { w, h, n, c, D } = t, F = S.map(s => chemins(t, R.cout, [s])), pris = new Uint8Array(n), out: Trace[] = [], reste = new Set(S.map((_, i) => i)); if (noyau !== null) pris[noyau] = 1;
+export function itineraires(t: Trame, S0: number[], noyau: number | null, R: Regle, memo?: Map<number, Champ>): Trace[] {
+  const { w, h, n, c, D } = t, S = borner(t, S0, R.valeur || R.sur, [...R.prio || []].filter(s => S0.includes(s))), F = S.map(s => memo?.get(s) || chemins(t, R.cout, [s])), pris = new Uint8Array(n), out: Trace[] = [], reste = new Set(S.map((_, i) => i)); if (noyau !== null) pris[noyau] = 1;
   const pres = new Uint8Array(n), marque = (l: Pt[], r: number) => { for (const p of resample(l, c)) { const x = Math.floor(p[0] / c), y = Math.floor(p[1] / c); for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (a * a + b * b <= r * r && x + a >= 0 && y + b >= 0 && x + a < w && y + b < h) pres[(y + b) * w + x + a] = 1; } }, ray = Math.max(2, Math.round((R.doublon ?? .03) * D / c)); for (const l of R.evite || []) marque(l, ray);
-  const note = (px: number[]): Trace | null => { let ok = 0, vide = 0, pire = 0, v = 0, neuf = 0; for (const i of px) { if (R.sur[i]) { ok++; vide = 0; } else { vide += R.pont?.[i] ? .5 : 1; pire = Math.max(pire, vide); } if (!pres[i]) { neuf++; v += R.valeur ? R.valeur[i] : R.sur[i]; } }
-    const ap = ok / px.length, L = px.length * c; if (L < R.min * D || neuf * c < R.min * D * .8 || neuf / px.length < .45 || ap < (R.appui ?? .85) || pire * c > (R.lacune ?? .05) * D) return null; return { px, l: [], appui: ap, lacune: pire * c / D, note: v }; };
+  const note = (px: number[]): Trace | null => { let ok = 0, vide = 0, vrai = 0, pireV = 0, pire = 0, v = 0, neuf = 0; for (const i of px) { if (R.sur[i]) { ok++; vide = vrai = 0; } else { vrai++; pireV = Math.max(pireV, vrai); vide += R.pont?.[i] ? .5 : 1; pire = Math.max(pire, vide); } if (!pres[i]) { neuf++; v += R.valeur ? R.valeur[i] : R.sur[i]; } }
+    const ap = ok / px.length, L = px.length * c; if (L < R.min * D || neuf * c < R.min * D * .8 || neuf / px.length < .45 || ap < (R.appui ?? .85) || pire * c > (R.lacune ?? .05) * D) return null; return { px, l: [], appui: ap, lacune: pireV * c / D, note: v }; };
   while (out.length < R.n && reste.size) { let best: { T: Trace; i: number; j: number } | null = null; const joint = out.length > 0 || noyau !== null;
-    for (const i of reste) { if (joint) { let e = -1; for (let k = 0; k < n; k++) if (pris[k] && (e < 0 || F[i].d[k] < F[i].d[e])) e = k; const T = e >= 0 ? note(remonter(F[i], e)) : null; if (T && R.prio?.has(S[i])) T.note += 1e5; if (T && (!best || T.note > best.T.note)) best = { T, i, j: -1 }; }
+    for (const i of reste) { if (joint) { let e = -1; for (let k = 0; k < n; k++) if (pris[k] && (e < 0 || F[i].d[k] < F[i].d[e])) e = k; const T = e >= 0 ? note(remonter(F[i], e)) : null; if (T && R.prio?.has(S[i])) { if (T.lacune * D > c * 2 && !T.px.every(k => R.sur[k] || R.pont?.[k])) continue; T.note += 1e5; } /* bout de voie rapide : le raccord doit être lu, une lacune d'au plus deux mailles */ if (T && (!best || T.note > best.T.note)) best = { T, i, j: -1 }; }
       if (!joint || R.libre) for (const j of reste) if (j > i) { const T = note(remonter(F[i], S[j])); if (T && !T.px.some(k => pris[k]) && (!best || T.note > best.T.note)) best = { T, i, j }; } }
-    if (!best) break; const { T, i, j } = best; reste.delete(i); if (j >= 0) reste.delete(j); T.l = T.px.map(k => centre(t, k)); out.push(T); for (const k of T.px) pris[k] = 1; marque(T.l, ray); }
+    if (!best) break; const { T, i, j } = best; reste.delete(i); if (j >= 0) reste.delete(j); T.l = T.px.map(k => centre(t, k)); T.relie = j < 0 && joint; out.push(T); for (const k of T.px) pris[k] = 1; marque(T.l, ray); }
   return out;
 }
-/** Mise au net : lissage borné, extrémités menées au cadre, embranchements recollés sur le tronc. */
-export function nettoyer(t: Trame, T: Trace[], sigma = 3.2, ecart = .008, troncs: Pt[][] = []): Trace[] {
-  const { c, D, W, H } = t, fait: Pt[][] = [...troncs];
-  return T.map(x => { let l = fair(resample(x.l, c * 1.5), sigma, D * ecart);
-    const cadre = (a: Pt[]) => { const p = a[0], e = auBord(t, p); if (e > c * 7) return a; let k0 = 0; while (k0 < a.length - 12 && k0 < 30 && auBord(t, a[k0]) < c * 7) k0++; if (auBord(t, a[k0]) < c * 14) { a = a.slice(k0); return versBord(a); } return versBord(a); }, versBord = (a: Pt[]): Pt[] => { const p = a[0], o = a[Math.min(a.length - 1, 6)], q = dist(p, o) || 1, u = (p[0] - o[0]) / q, v = (p[1] - o[1]) / q, k = Math.min(u < 0 ? p[0] / -u : u > 0 ? (W - p[0]) / u : 1e9, v < 0 ? p[1] / -v : v > 0 ? (H - p[1]) / v : 1e9); if (k < c * 14) return [[p[0] + u * k, p[1] + v * k] as Pt, ...a]; const m = [p[0], W - p[0], p[1], H - p[1]], z = m.indexOf(Math.min(...m)); return [[z === 0 ? 0 : z === 1 ? W : p[0], z === 2 ? 0 : z === 3 ? H : p[1]] as Pt, ...a]; };
-    const joint = (a: Pt[]) => { let b: Pt | null = null, m = c * 6; if (auBord(t, a[0]) < c * 2) return a; for (const f of fait) for (const q of resample(f, c * .5)) { const d = dist(q, a[0]); if (d < m) { m = d; b = q; } } return b ? [b, ...a.slice(dist(a[0], b) < c ? 1 : 0)] : a; };
-    const bouts = (g: (a: Pt[]) => Pt[]) => { l = g(g(l).reverse()).reverse(); }; bouts(cadre); bouts(joint); l = chaikin(rdp(l, D * .002), 2); fait.push(l); return { ...x, l }; });
+/** Appui réel d'un tracé fini : part à portée des signes lus, et plus longue portion sans signe. Mesuré sur la géométrie dessinée, jamais sur le chemin d'avant lissage. */
+export function mesurer(t: Trame, l: Pt[], loin: Float32Array, pont?: Uint8Array, tol = 3.5): { appui: number; lacune: number; compte: number } {
+  const pas = .5, q = resample(l, t.c * pas); let ok = 0, vide = 0, pese = 0, pire = 0, pireP = 0, debut = 0;
+  q.forEach((p, i) => { const k = maille(t, p); if (loin[k] <= tol) { ok++; vide = pese = 0; debut = i + 1; } else { vide += pas; pese += pont?.[k] ? pas / 2 : pas; const marge = (debut > 0 ? tol : 0) + (i < q.length - 1 ? tol : 0); pire = Math.max(pire, vide + marge); pireP = Math.max(pireP, pese + marge); } });
+  return { appui: ok / q.length, lacune: pire * t.c / t.D, compte: pireP * t.c / t.D };
+}
+export interface Net { sur: Uint8Array; pont?: Uint8Array; lacune: number; sigma?: number; ecart?: number; troncs?: Pt[][] }
+function couper(t: Trame, l: Pt[], loin: Float32Array, min: number): Pt[][] { const o: Pt[][] = []; let a: Pt[] = [], trou = 0; for (const p of resample(l, t.c)) { if (loin[maille(t, p)] <= 2) { if (trou > 3 && a.length) { o.push(a.slice(0, -3)); a = []; } trou = 0; a.push(p); } else { trou++; if (trou <= 3) a.push(p); } } if (a.length) o.push(a); return o.filter(x => lineLen(x) >= min); }
+/** Mise au net : lissage borné, extrémités menées au cadre, embranchements recollés sur le tronc. Le résultat est re-mesuré : s'il s'éloigne des signes lus, on revient au chemin brut ; si celui-ci dépasse aussi la lacune permise, il est coupé à cet endroit. */
+export function nettoyer(t: Trame, T: Trace[], R: Net): Trace[] {
+  const { c, D, W, H } = t, fait: Pt[][] = [...R.troncs || []], loin = distTo(R.sur, t.w, t.h), out: Trace[] = [];
+  const vide = (a: Pt, b: Pt, tol: number) => { let v = 0, m = 0; for (const p of resample([a, b], c * .5)) { v = loin[maille(t, p)] <= tol ? 0 : v + .5; m = Math.max(m, v); } return m; };
+  const droit = (a: Pt[]): Pt[] => { const p = a[0], m = [p[0], W - p[0], p[1], H - p[1]], e = Math.min(...m), z = m.indexOf(e); return e > c * 5.5 ? a : [[z === 0 ? 0 : z === 1 ? W : p[0], z === 2 ? 0 : z === 3 ? H : p[1]] as Pt, ...a]; };
+  // vers le cadre : dans la direction du tracé si les signes lus la confirment, sinon au plus court et sur cinq mailles au plus
+  const cadre = (a0: Pt[]): Pt[] => { if (auBord(t, a0[0]) > c * 7) return a0; let k0 = 0; while (k0 < a0.length - 12 && k0 < 30 && auBord(t, a0[k0]) < c * 7) k0++; const a = a0.slice(k0), p = a[0], o = a[Math.min(a.length - 1, 6)], q = dist(p, o) || 1, u = (p[0] - o[0]) / q, v = (p[1] - o[1]) / q, k = Math.min(u < 0 ? p[0] / -u : u > 0 ? (W - p[0]) / u : 1e9, v < 0 ? p[1] / -v : v > 0 ? (H - p[1]) / v : 1e9), b: Pt = [p[0] + u * k, p[1] + v * k]; return k < c * 26 && vide(p, b, 3) <= 6 ? [b, ...a] : droit(a0); };
+  // vers le tronc : si le graphe y menait déjà, ou si les signes lus vont jusque-là ; sinon le bout reste libre
+  const joint = (a: Pt[], relie: boolean): Pt[] => { let b: Pt | null = null, m = c * 6; if (auBord(t, a[0]) < c * 2) return a; for (const f of fait) for (const q of resample(f, c * .5)) { const d = dist(q, a[0]); if (d < m) { m = d; b = q; } } return b && (relie || m < c || vide(a[0], b, 1.5) === 0) ? [b, ...a.slice(m < c ? 1 : 0)] : a; };
+  for (const x of T) { const essai = (sigma: number, ecart: number, bord: (a: Pt[]) => Pt[]): Trace => { let l = fair(resample(x.l, c * 1.5), sigma, ecart); l = bord(bord(l).reverse()).reverse(); l = joint(joint(l, !!x.relie).reverse(), false).reverse(); l = chaikin(rdp(l, D * .002), 2); const q = mesurer(t, l, loin, R.pont); return { ...x, l, appui: Math.min(x.appui, q.appui), lacune: Math.max(x.lacune, q.lacune), compte: q.compte }; };
+    let y = essai(R.sigma ?? 3.2, D * (R.ecart ?? .008), cadre); if (y.compte! > R.lacune) y = essai(1.2, c, droit); if (y.compte! <= R.lacune) { fait.push(y.l); out.push(y); continue; }
+    // lacune trop longue : on ne la dessine pas. Les parties lues de part et d'autre restent, et l'interruption est visible
+    for (const l of couper(t, y.l, loin, D * .12)) { const m = mesurer(t, l, loin, R.pont); if (m.compte > R.lacune) continue; fait.push(l); out.push({ ...y, l, ...m, coupe: true }); } }
+  return out;
+}
+/** Sorties retenues : bornées, pour que le calcul reste court sur téléphone même si le bord de la carte est bruité. Les bouts prioritaires d'abord, puis les mieux appuyées. */
+export const MAX_SORTIES = 14;
+export function borner(t: Trame, S: number[], val: ArrayLike<number>, prio: number[] = [], max = MAX_SORTIES): number[] {
+  const { w, h } = t, force = (s: number) => { const x = s % w, y = (s - x) / w; let v = 0; for (let j = -8; j < 9; j++) for (let i = -8; i < 9; i++) if (x + i >= 0 && y + j >= 0 && x + i < w && y + j < h) v += val[(y + j) * w + x + i]; return v; };
+  const P = [...new Set(prio)].slice(0, 6), Q = [...new Set(S)].filter(s => !P.includes(s)).slice(0, 400).map(s => [s, force(s)]).sort((a, b) => b[1] - a[1]).map(a => a[0]); return [...P, ...Q].slice(0, max);
 }
 /** Carrefour du pôle : la maille où passent le plus d'itinéraires entre sorties, à proximité du centre repéré. */
-export function carrefour(t: Trame, S: number[], cout: Float32Array, sur: Uint8Array, p: Pt, rayon: number): number | null {
-  const N = new Float32Array(t.n), F = S.slice(0, 14).map(s => chemins(t, cout, [s])); F.forEach((f, i) => { for (let j = i + 1; j < F.length; j++) for (const k of remonter(f, S[j])) N[k]++; });
+export function carrefour(t: Trame, S: number[], cout: Float32Array, sur: Uint8Array, p: Pt, rayon: number, memo?: Map<number, Champ>): number | null {
+  const N = new Float32Array(t.n), F = S.slice(0, MAX_SORTIES).map(s => { const f = memo?.get(s) || chemins(t, cout, [s]); memo?.set(s, f); return f; }); F.forEach((f, i) => { for (let j = i + 1; j < F.length; j++) for (const k of remonter(f, S[j])) N[k]++; });
   let b = -1, v = 0; for (let k = 0; k < t.n; k++) if (sur[k]) { const d = dist(centre(t, k), p); if (d > rayon) continue; const q = (N[k] + .5) * (1 - .6 * d / rayon); if (q > v) { v = q; b = k; } } return b < 0 ? null : b;
 }
 /** Composantes d'un réseau épais ou à échangeurs : pour chacune, l'axe le plus long. */
 export function axes(t: Trame, p: Float32Array, seuil: number, min: number, n: number): Trace[] {
   const { w, h, c, D } = t, m = Uint8Array.from(p, v => +(v > seuil)), g = Uint8Array.from(distTo(m, w, h), v => +(v < 4)), out: Trace[] = [];
-  for (const k of components(g, w, h).C) { if (!k.lab || k.px.length * c < min * D) continue; const L = k.px.filter(i => m[i]); if (!L.length) continue; const cout = new Float32Array(t.n).fill(400); for (const i of k.px) cout[i] = 1 + 3 * (1 - p[i]); const loin = (s: number) => { const F = chemins(t, cout, [s]); return { F, e: L.reduce((b, i) => F.d[i] < 300 * t.w && F.d[i] > F.d[b] ? i : b, s) }; }, a = loin(L[0]).e, { F, e } = loin(a), px = remonter(F, e); if (px.length * c < min * D) continue;
-    out.push({ px, l: px.map(i => centre(t, i)), appui: px.filter(i => m[i]).length / px.length, lacune: 0, note: px.length }); }
+  for (const k of components(g, w, h).C.filter(k => k.lab && k.px.length * c >= min * D).sort((a, b) => b.px.length - a.px.length).slice(0, 8)) { const L = k.px.filter(i => m[i]); if (!L.length) continue; const cout = new Float32Array(t.n).fill(400); for (const i of k.px) cout[i] = 1 + 3 * (1 - p[i]); const loin = (s: number) => { const F = chemins(t, cout, [s]); return { F, e: L.reduce((b, i) => F.d[i] < 300 * t.w && F.d[i] > F.d[b] ? i : b, s) }; }, a = loin(L[0]).e, { F, e } = loin(a), px = remonter(F, e); if (px.length * c < min * D) continue;
+    let vide = 0, pire = 0; for (const i of px) { vide = m[i] ? 0 : vide + 1; pire = Math.max(pire, vide); }
+    out.push({ px, l: px.map(i => centre(t, i)), appui: px.filter(i => m[i]).length / px.length, lacune: pire * c / D, note: px.length }); }
   return out.sort((a, b) => b.note - a.note).slice(0, n);
 }
 export interface Eaux { eau: Uint8Array; corps: { px: number[]; marais: boolean; plein: number }[]; rivieres: Trace[]; largeur: Float32Array }

@@ -39,6 +39,25 @@ La baisse des objets incertains vient surtout de la simplification : les objets 
 
 La simplification coûte environ un point de surface et une partie des routes et des ruisseaux : c'est le prix d'un croquis refaisable à la main.
 
+## Version 2.2, mode Synthèse
+
+Essai ciblé sur cinq cartes Plan IGN, sans nouveau calcul des scores de lecture (le modèle n'a pas changé). Images : `docs/comparaison/v22_*.jpg`.
+
+| Carte | Sujet | Figurés visibles | Dessin estimé |
+|---|---|---|---|
+| Grenoble | Villes et transports | 10 | 17 à 27 min |
+| La Baule | Habiter et aménager un littoral | 11 | 15 à 24 min |
+| Millau | Habiter une vallée de montagne | 8 | 12 à 19 min |
+| Annecy | Tourisme et transports en montagne | 11 | 15 à 24 min |
+| Château-Thierry | Urbanisation et risque d'inondation | 9 | 10 à 16 min |
+
+- **Le temps de dessin est calculé, jamais chronométré** : longueurs et surfaces sont mesurées, les vitesses de tracé sont supposées. L'objectif de 15 à 20 minutes n'est pas démontré ; Grenoble le dépasse probablement.
+- **Vraies TOP 25 et SCAN 25 : toujours non validées**, aucune feuille n'étant accessible légalement ici.
+- Ces cartes, dont certaines cartes de test, ont été regardées pendant la mise au point : ce n'est pas un essai à l'aveugle.
+- **Blocage principal : la lecture des lignes.** Les voies ferrées s'interrompent (Annecy, Millau, Château-Thierry), une route de Millau s'arrête avant le bord. L'outil le signale et propose « Prolonger ».
+- **Noms de rivières obliques** : l'Isère, le Tarn et la Marne sont lus ; le Drac et la Dourbie ne le sont pas. L'étudiant les saisit.
+- L'Aiguillon : résultat plus faible (cours d'eau isolés, deux noms de communes serrés).
+
 ## Échelle et nord
 
 - La version 2.0 imposait une rotation nulle et écrivait « nord vérifié » : c'était faux. La rotation est maintenant mesurée.
@@ -75,6 +94,6 @@ Non attribuée : elle demanderait un jugement humain. Le protocole et la grille 
 
 ## Performance et essais logiciels
 
-Génération en 9 à 26 s dans Chromium sur 4 cœurs ; modèle carte 3,9 Mo. 144 essais unitaires et 11 parcours de navigateur, dont un écran étroit simulé, réussis sur la version de production servie sous `/atelier-de-croquis/`. Exports PDF contrôlés à l'œil pour Grenoble, L'Aiguillon et Château-Thierry.
+Génération en 9 à 26 s dans Chromium sur 4 cœurs ; modèle carte 3,9 Mo. 161 essais unitaires et 16 parcours de navigateur, dont un écran étroit simulé, réussis sur la version de production servie sous `/atelier-de-croquis/`. Exports PDF contrôlés à l'œil pour Grenoble, L'Aiguillon et Château-Thierry.
 
 Non mesurés : téléphone réel, Firefox, Safari, mémoire.
