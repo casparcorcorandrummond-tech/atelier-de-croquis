@@ -29,6 +29,7 @@ image ─ ingest ─┬─ infer (worker, ONNX/WASM) ─ grilles surfaces + lign
 - **Calage par les communes** : les noms lus sont comparés au référentiel embarqué ; une position cohérente d'au moins trois communes sert à nommer les lieux ; il en faut cinq, avec une marge de 2,5 %, pour afficher l'échelle et le nord. La rotation est mesurée entre −8° et +8°, jamais supposée nulle. Sinon rien n'est affiché.
 - **Omissions** : `analyse.ts` garde tout objet écarté, masqué et motivé ; `ecartes.ts` le remet ; les fragments trop petits sont comptés dans `Project.omissions`.
 - **Sujet** : `themes.ts` lit un ou deux thèmes ; `interpret.ts` traite un sujet croisé par une relation mesurée.
+- **Synthèse** : `reseau.ts` suit les réseaux par plus court chemin sur la lecture brute (quatorze sorties au plus, pour borner le calcul), `synthese.ts` choisit la thèse puis les figurés. Après lissage et raccords, `mesurer` recalcule l'appui et la plus longue lacune ; `nettoyer` revient au chemin brut ou coupe. Un bout de voie rapide ne rejoint une route que si des signes lus y mènent.
 - **Interprétation par règles** : chaque phrase remonte à une mesure (`Metrics`).
 - **Chemins relatifs et cache local** : compatible GitHub Pages, utilisable hors connexion après la première génération.
 

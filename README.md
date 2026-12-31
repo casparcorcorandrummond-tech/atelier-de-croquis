@@ -5,7 +5,7 @@ Un outil gratuit pour les étudiants de CPGE : déposez une carte topographique 
 - **Rien à installer**, ni compte, ni clé, ni paiement.
 - **Votre image ne quitte pas votre appareil** : tout le calcul se fait dans le navigateur.
 - **Chaque tracé a une preuve**, un degré de confiance, et se compare à la carte d'origine.
-- Trois modes : Concours, Détaillé, Khôlle. Exports PDF, PNG, SVG, fiche de révision et modèle à recopier.
+- Quatre modes : Synthèse (nouveau, à relire), Concours, Détaillé, Khôlle. Exports PDF, PNG, SVG, fiche de révision et modèle à recopier.
 
 L'outil vise les exigences des épreuves de géographie, sans validation à ce jour par un jury ou un enseignant. Il n'est affilié ni à l'ENS de Lyon ni à l'IGN. Un croquis proposé est un point de départ à vérifier.
 

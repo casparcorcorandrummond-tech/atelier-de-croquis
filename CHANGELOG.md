@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 2.2.0 (branche de relecture, non publiée)
+
+- **Mode Synthèse** (à choisir ; Concours reste le mode par défaut) : une thèse, puis onze figurés visibles au plus, des masses simples et des blancs volontaires. Boutons « Essentiel » et « Contexte », temps de dessin estimé.
+- **Réseaux continus** : routes, voies ferrées et cours d'eau sont suivis sur la carte de lecture brute, d'un bord à l'autre. L'appui est mesuré sur le tracé final ; une lacune trop longue est coupée et signalée, jamais comblée.
+- **Rang des routes conservé** : une route secondaire qui prolonge une route principale reste dessinée comme secondaire.
+- **Franchissements** : annoncés comme possibles, à vérifier. Un croisement ne prouve pas un pont.
+- **Travail de l'étudiant** : nommer une rivière, noter une source, prolonger un tracé, ajouter un fait documenté (source obligatoire, citée sous le croquis).
+- Corrigé dans tous les modes : le mot « littoral » dans le sujet ne transforme plus un lac inconnu en mer.
+
 ## 2.1.0
 
 - **Mode Concours** resserré : environ dix figurés, limites simplifiées, petits ensembles regroupés.

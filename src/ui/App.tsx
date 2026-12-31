@@ -7,7 +7,7 @@ import { fromFile, list, remove, save, type Saved } from '../core/store';
 import { uid } from '../core/geom';
 import { Workspace } from './Workspace';
 import { Method } from './Method';
-const MODES: [Mode, string, string][] = [['concours', 'Concours', 'Croquis généralisé, environ 10 figurés, à refaire à la main.'], ['detaille', 'Détaillé', 'Tracés plus fins, toponymie et réseaux plus riches.'], ['khole', 'Khôlle', 'Croquis, plan d’oral, vocabulaire et questions possibles.']];
+const MODES: [Mode, string, string][] = [['synthese', 'Synthèse (nouveau, à relire)', 'Une thèse, onze figurés au plus, des axes continus et des blancs assumés. Le plus proche d’un croquis fait à la main.'], ['concours', 'Concours', 'Croquis généralisé, environ 10 figurés, à refaire à la main.'], ['detaille', 'Détaillé', 'Tracés plus fins, toponymie et réseaux plus riches.'], ['khole', 'Khôlle', 'Croquis, plan d’oral, vocabulaire et questions possibles.']];
 /** Exemples intégrés : centre exact de l'extrait (degrés) ; emprise commune en mètres Web Mercator. Voir ml/territories.py. */
 const EX: [string, string, number, number][] = [['chateau_thierry', 'Château-Thierry', 3.405, 49.045], ['aiguillon', 'L’Aiguillon-la-Presqu’île', -1.33, 46.325], ['grenoble', 'Grenoble', 5.735, 45.19]], EMPRISE = 9783.93962, SRC_EX = 'IGN, Plan IGN v2, extrait diffusé par la Géoplateforme, Licence Ouverte 2.0';
 /** `place` : territoire saisi par l'étudiant, à distinguer de celui que l'outil a déduit. */
