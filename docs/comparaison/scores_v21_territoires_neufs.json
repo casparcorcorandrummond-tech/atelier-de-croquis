@@ -1,0 +1,46 @@
+{
+ "n": 6,
+ "moyennes": {
+  "R route_principale": 0.396,
+  "R voie_ferree": 0.774,
+  "R hydrographie": 0.382,
+  "rappel voie_ferree": 0.773,
+  "couverture": 1.0,
+  "exactitude, omissions comptées fausses": 0.792,
+  "R surface ouvert": 0.884,
+  "P surface ouvert": 0.818,
+  "R surface foret": 0.519,
+  "P surface foret": 0.767,
+  "R surface bati": 0.79,
+  "P surface bati": 0.731,
+  "acc": 0.792,
+  "cal": 0.0,
+  "bad": 0.0,
+  "nz": 16.333,
+  "nord affiché": 0.0,
+  "IoU ouvert": 0.74,
+  "IoU foret": 0.452,
+  "IoU bati": 0.612,
+  "préc. route_principale": 0.948,
+  "préc. voie_ferree": 0.965,
+  "préc. cours_eau": 0.998,
+  "R autoroute": 0.901,
+  "rappel autoroute": 0.9,
+  "préc. autoroute": 1.0,
+  "P surface eau": 0.715
+ },
+ "sans_support": [
+  [
+   "le_puy_topo",
+   "route_principale",
+   0.0,
+   "ligne"
+  ],
+  [
+   "le_puy_topo",
+   "route_principale",
+   0.0,
+   "ligne"
+  ]
+ ]
+}

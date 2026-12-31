@@ -1,0 +1,201 @@
+{
+ "n": 30,
+ "moyennes": {
+  "R route_principale": 0.502,
+  "R hydrographie": 0.559,
+  "couverture": 1.0,
+  "exactitude, omissions comptées fausses": 0.786,
+  "R surface ouvert": 0.614,
+  "P surface ouvert": 0.713,
+  "R surface eau": 0.866,
+  "P surface eau": 0.764,
+  "R surface foret": 0.532,
+  "P surface foret": 0.783,
+  "R surface bati": 0.798,
+  "P surface bati": 0.712,
+  "R surface estran": 0.879,
+  "P surface estran": 0.888,
+  "acc": 0.786,
+  "cal": 0.067,
+  "bad": 0.4,
+  "nz": 20.2,
+  "nord affiché": 0.067,
+  "IoU ouvert": 0.507,
+  "IoU eau": 0.739,
+  "IoU foret": 0.454,
+  "IoU bati": 0.597,
+  "IoU estran": 0.79,
+  "préc. route_principale": 0.975,
+  "préc. cours_eau": 0.995,
+  "R voie_ferree": 0.699,
+  "rappel voie_ferree": 0.698,
+  "préc. route_secondaire": 1.0,
+  "préc. voie_ferree": 0.902,
+  "R autoroute": 0.916,
+  "rappel autoroute": 0.916,
+  "préc. autoroute": 0.933,
+  "R surface vigne": 0.625,
+  "erreur nord (degrés)": 0.0,
+  "es": 2.7,
+  "IoU vigne": 0.5,
+  "P surface vigne": 0.786
+ },
+ "sans_support": [
+  [
+   "beauce_voves_topo",
+   "route_principale",
+   0.26,
+   "ligne"
+  ],
+  [
+   "beauce_voves_topo",
+   "route_principale",
+   0.0,
+   "ligne"
+  ],
+  [
+   "boulogne_plan",
+   "voie_ferree",
+   0.0,
+   "ligne"
+  ],
+  [
+   "boulogne_topo",
+   "voie_ferree",
+   0.0,
+   "ligne"
+  ],
+  [
+   "chamonix_plan",
+   "espace_ouvert",
+   0.03,
+   0.6
+  ],
+  [
+   "chamonix_topo",
+   "foret_pente",
+   0.01,
+   1.6
+  ],
+  [
+   "chateau_thierry_plan",
+   "foret_pente",
+   0,
+   9.9
+  ],
+  [
+   "chateau_thierry_plan",
+   "foret_pente",
+   0,
+   0.6
+  ],
+  [
+   "chateau_thierry_plan",
+   "foret_pente",
+   0.08,
+   1.1
+  ],
+  [
+   "chateauroux_plan",
+   "voie_ferree",
+   0.0,
+   "ligne"
+  ],
+  [
+   "chateauroux_topo",
+   "autoroute",
+   0.0,
+   "ligne"
+  ],
+  [
+   "chateauroux_topo",
+   "voie_ferree",
+   0.03,
+   "ligne"
+  ],
+  [
+   "fos_plan",
+   "espace_ouvert",
+   0.05,
+   16.3
+  ],
+  [
+   "fos_plan",
+   "espace_ouvert",
+   0.16,
+   1.4
+  ],
+  [
+   "fos_plan",
+   "espace_ouvert",
+   0.0,
+   2.7
+  ],
+  [
+   "fos_topo",
+   "espace_ouvert",
+   0.0,
+   3.4
+  ],
+  [
+   "fos_topo",
+   "espace_ouvert",
+   0.12,
+   17.0
+  ],
+  [
+   "fos_topo",
+   "espace_ouvert",
+   0.0,
+   3.3
+  ],
+  [
+   "gerardmer_topo",
+   "voie_ferree",
+   0.0,
+   "ligne"
+  ],
+  [
+   "grenoble_plan",
+   "voie_ferree",
+   0.0,
+   "ligne"
+  ],
+  [
+   "grenoble_plan",
+   "voie_ferree",
+   0.0,
+   "ligne"
+  ],
+  [
+   "lyon_plan",
+   "urbain",
+   0.2,
+   0.5
+  ],
+  [
+   "lyon_topo",
+   "route_principale",
+   0.26,
+   "ligne"
+  ],
+  [
+   "melun_senart_plan",
+   "voie_ferree",
+   0.25,
+   "ligne"
+  ],
+  [
+   "melun_senart_plan",
+   "voie_ferree",
+   0.0,
+   "ligne"
+  ],
+  [
+   "melun_senart_topo",
+   "voie_ferree",
+   0.2,
+   "ligne"
+  ]
+ ]
+}

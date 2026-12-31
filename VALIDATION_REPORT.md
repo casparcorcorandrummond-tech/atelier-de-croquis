@@ -2,29 +2,65 @@
 
 Mesures du 31 décembre 2026, dans Chromium, parcours complet de l'étudiant (dépôt, génération, export). **Aucun enseignant ni jury n'a relu ces croquis.** L'outil vise le niveau attendu à l'ENS ; rien ne démontre qu'il l'atteint.
 
-## Quinze territoires jamais vus, deux cartes chacun (Plan IGN et imitation du 1/25 000)
+## Ce que ces essais prouvent, et ce qu'ils ne prouvent pas
 
-Comparaison des croquis simplifiés, mode Concours, à la BD TOPO :
+- Ils mesurent la **lecture de la carte** par rapport à la BD TOPO. Les 36 cartes ont été lues **sans sujet saisi** : aucun chiffre ci-dessous ne mesure la qualité d'une démonstration.
+- **Vraies cartes SCAN 25 et TOP 25 : format non validé.** Aucune feuille réelle n'a pu être testée (accès restreint). « 1/25 000 » désigne ici des imitations.
+- Les seuils ont été réglés sur la validation et l'entraînement, jamais sur le test. Les cartes de test ont toutefois été regardées plus d'une fois pendant le développement ; trois territoires neufs (Le Puy-en-Velay, Morlaix, Laon) servent donc de contrôle supplémentaire.
 
-| Mesure | Résultat |
-|---|---|
-| Surface correctement classée | 80 % |
-| Tracés de routes principales à moins de 60 m d'un axe réel | 96 % |
-| Autoroutes : justesse / part retrouvée | 93 % / 92 % |
-| Cours d'eau : justesse | 99 % |
-| Voies ferrées : justesse / part retrouvée | 92 % / 63 % |
-| Recouvrement (IoU) : estran, eau, bâti, vigne, ouvert, forêt | 0,81 ; 0,77 ; 0,62 ; 0,57 ; 0,53 ; 0,49 |
-| Surfaces sans support suffisant | 1,4 sur 30 par croquis |
-| Glaciers inventés | 0 |
-| Noms de territoire faux | 0 sur 30 (absent sur 11) |
-| Échelle établie | 5 cartes sur 30, erreur moyenne 4 %, maximum 7 % |
-| Erreur JavaScript, requête externe | 0 |
+## Version 2.0 et version 2.1, mode Concours
 
-Les scores de la partie synthétique ne préjugent pas du résultat sur une vraie carte TOP 25. Les « surfaces sans support » sont surtout des pentes proches du seuil de 20 % et, à Fos, des espaces ouverts là où la base décrit autre chose. Quelques tronçons de route ou de voie ferrée sont faux (Beauce, Gérardmer) : c'est une **erreur critique** au sens de notre grille, à repérer avec l'onglet Vérifier.
+| Mesure (moyenne par carte) | Test, 30 cartes : 2.0 | 2.1 | Territoires neufs, 6 cartes : 2.0 | 2.1 |
+|---|---|---|---|---|
+| Part de la carte couverte par une surface | 100 % | 100 % | 100 % | 100 % |
+| Surface bien classée, omissions comptées fausses | 80 % | 79 % | 80 % | 79 % |
+| Surfaces sans support réel, par croquis | 1,4 | **0,4** | 1,8 | **0** |
+| Entrées de légende | 12,8 | **9,6** | – | 9,7 environ |
+| Objets dessinés | 51 | **33** | – | – |
+| Objets incertains | 13,5 | 8,5 | – | – |
+
+La baisse des objets incertains vient surtout de la simplification : les objets écartés restent listés, ils ne sont pas devenus sûrs.
+
+| Réseau, à 60 m près | Justesse 2.0 | 2.1 | Part retrouvée 2.0 | 2.1 |
+|---|---|---|---|---|
+| Autoroutes | 93 % | 93 % | 92 % | 92 % |
+| Routes principales | 96 % | 98 % | 54 % | **50 %** |
+| Voies ferrées | 92 % | 90 % | 63 % | **70 %** |
+| Cours d'eau (ruisseaux compris) | 99 % | 99,5 % | 62 % | **56 %** |
+
+| Surface, version 2.1 | Justesse | Part retrouvée |
+|---|---|---|
+| Estran | 89 % | 88 % |
+| Eau | 76 % | 87 % |
+| Bâti | 71 % | 80 % |
+| Vigne | 79 % | 63 % |
+| Forêt | 78 % | 53 % |
+| Espace ouvert | 71 % | 61 % |
+
+La simplification coûte environ un point de surface et une partie des routes et des ruisseaux : c'est le prix d'un croquis refaisable à la main.
+
+## Échelle et nord
+
+- La version 2.0 imposait une rotation nulle et écrivait « nord vérifié » : c'était faux. La rotation est maintenant mesurée.
+- Cartes de test : échelle et nord affichés sur 2 cartes sur 30 (5 auparavant), erreur moyenne d'échelle 2,7 %. Ailleurs, l'outil propose un calage en deux clics.
+- Château-Thierry et Montbéliard, images réellement inclinées de 5° et 20° : aucun nord ni échelle affichés, aucun nord faux.
+- Mots réellement lus à Château-Thierry, inclinés de 5° et −6° : rotation retrouvée à 3° près, échelle à 5 % près ; tournés de 25°, 90° et 180° : aucun nord.
+- Exemples intégrés : valeurs exactes issues des métadonnées.
+
+## Sujets
+
+Essais automatiques sur dix thèmes, sur « villes et transports » et « tourisme et industrie » (parties, figurés, mesure de la relation, limites annoncées), et sur Grenoble dans le navigateur. Lecture à l'œil par le développeur sur La Baule, Annecy, Troyes, Saint-Brieuc, Millau et Cognac. Pour certains couples (« agriculture et transports »), l'outil ne sait pas mesurer la relation : il le dit et laisse la troisième partie à construire. **La valeur académique n'a été jugée par aucun enseignant.**
+
+## Erreurs qui subsistent
+
+- **Château-Thierry, Plan IGN** : environ 12 % de la carte est dit « versant boisé (pente estimée) » alors que la pente réelle y dépasse rarement 20 %.
+- **Fos** : friches et zones portuaires lues comme espaces ouverts.
+- Tronçons faux de route ou de voie ferrée sur Beauce, Boulogne, Châteauroux, Gérardmer, Grenoble, Lyon, Melun et Le Puy : **erreurs critiques** au sens de notre grille, à repérer dans l'onglet Vérifier.
+- Territoire non nommé sur une partie des cartes : l'étudiant le saisit.
 
 ## Comparaison avec le prototype
 
-| Carte | Prototype | Version 2 |
+| Carte | Prototype | Version 2.0 |
 |---|---|---|
 | Grenoble, synthétique | 49 % | 73 % |
 | Grenoble, Plan IGN | 56 % | 71 % |
@@ -37,10 +73,8 @@ Les classes du prototype sont plus grossières (vigne et estran regroupés), ce 
 
 Non attribuée : elle demanderait un jugement humain. Le protocole et la grille sont prêts dans `docs/relecture/`.
 
-## Performance
+## Performance et essais logiciels
 
-Génération en 10 à 28 s, pendant qu'un entraînement occupait la machine ; modèle carte 3,9 Mo ; exports en 0,1 à 1,4 s. Non mesurés : téléphone réel, Firefox, Safari, mémoire.
+Génération en 9 à 26 s dans Chromium sur 4 cœurs ; modèle carte 3,9 Mo. 144 essais unitaires et 11 parcours de navigateur, dont un écran étroit simulé, réussis sur la version de production servie sous `/atelier-de-croquis/`. Exports PDF contrôlés à l'œil pour Grenoble, L'Aiguillon et Château-Thierry.
 
-## Non couvert par un essai automatique
-
-Déplacement d'un toponyme, correction d'un tracé, échelle manuelle, changement de mode, arrêt en cours de calcul.
+Non mesurés : téléphone réel, Firefox, Safari, mémoire.
