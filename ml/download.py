@@ -1,7 +1,7 @@
 """Télécharge rasters IGN ouverts (Licence Ouverte Etalab 2.0) + BD TOPO (vérité terrain) par territoire."""
 import sys,json,gzip,os,time,urllib.request,urllib.parse,concurrent.futures as cf
 from territories import ALL,bbox
-OUT=sys.argv[1]; 
+OUT=sys.argv[1] if len(sys.argv)>1 else "data"
 WMS="https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:3857"
 WFS="https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&SRSNAME=EPSG:3857&OUTPUTFORMAT=application/json"
 RAST=[("plan16","GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2",4096,"image/png"),("plan15","GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2",2048,"image/png"),
@@ -47,13 +47,14 @@ def job(k,kind,name):
             if len(j["features"])<5000: break
         with gzip.open(p+".tmp","wt",compresslevel=3) as g: json.dump(feats,g)
         os.rename(p+".tmp",p)
-keys=sys.argv[2:] or list(ALL)
-J=[(k,"r",r) for k in keys for r in RAST]+[(k,"v",v) for k in keys for v in VEC]
-bad=0;done=0
-with cf.ThreadPoolExecutor(8) as ex:
-    F={ex.submit(job,*a):a for a in J}
-    for f in cf.as_completed(F):
-        done+=1
-        if f.exception(): bad+=1; print("ERR",F[f][0],F[f][2] if isinstance(F[f][2],str) else F[f][2][0],str(f.exception())[:200],flush=True)
-        if done%200==0: print(done,len(J),flush=True)
-print("FIN",done,"erreurs",bad)
+if __name__=="__main__":
+    keys=sys.argv[2:] or list(ALL)
+    J=[(k,"r",r) for k in keys for r in RAST]+[(k,"v",v) for k in keys for v in VEC]
+    bad=0;done=0
+    with cf.ThreadPoolExecutor(8) as ex:
+        F={ex.submit(job,*a):a for a in J}
+        for f in cf.as_completed(F):
+            done+=1
+            if f.exception(): bad+=1; print("ERR",F[f][0],F[f][2] if isinstance(F[f][2],str) else F[f][2][0],str(f.exception())[:200],flush=True)
+            if done%200==0: print(done,len(J),flush=True)
+    print("FIN",done,"erreurs",bad)

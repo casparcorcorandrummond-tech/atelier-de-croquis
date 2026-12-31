@@ -16,6 +16,7 @@ TEST = {
  "chateau_thierry":(3.405,49.045,"vallee","Château-Thierry (vallée de la Marne)"),
  "gerardmer":(6.880,48.070,"foret_montagne","Gérardmer"),
  "saint_malo":(-2.010,48.640,"littoral_touristique","Saint-Malo"),
+ "boulogne":(1.615,50.725,"port","Boulogne-sur-Mer"),
  "chamonix":(6.870,45.920,"haute_montagne","Chamonix"),
 }
 VAL = {

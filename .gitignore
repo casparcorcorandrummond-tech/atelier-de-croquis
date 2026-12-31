@@ -5,3 +5,6 @@ __pycache__
 data/
 .venv
 test-results
+public/ort
+public/ocr
+playwright-report

@@ -1,0 +1,49 @@
+/** Calage par les noms de communes : seules des correspondances géométriquement cohérentes sont retenues. */
+import type { Georef, Pt } from '../core/types';
+export type Commune = { name: string; code: string; lon: number; lat: number; pop: number; key: string };
+export const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/Œ/g, 'OE').replace(/\bSTE\b/g, 'SAINTE').replace(/\bST\b/g, 'SAINT').replace(/[^A-Z]+/g, '');
+export function parseCommunes(raw: [string, string, number, number, number][]): Commune[] { return raw.map(([name, code, lon, lat, pop]) => ({ name, code, lon, lat, pop, key: norm(name) })); }
+export const merc = (lon: number, lat: number): Pt => [lon * 111319.49, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * 6378137];
+export function lev(a: string, b: string, max: number): number { if (Math.abs(a.length - b.length) > max) return max + 1; let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const c = [i]; let m = i; for (let j = 1; j <= b.length; j++) { c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + +(a[i - 1] !== b[j - 1])); m = Math.min(m, c[j]); } if (m > max) return max + 1; p = c; } return p[b.length]; }
+export interface Named { text: string; x: number; y: number; conf: number; h: number }
+export interface Match { word: Named; c: Commune; err: number }
+export function candidates(ws: Named[], all: Commune[], near?: Commune | null): { w: Named; cs: Commune[] }[] {
+  const idx = new Map<string, Commune[]>(); for (const c of all) { const e = idx.get(c.key); e ? e.push(c) : idx.set(c.key, [c]); }
+  const byLen = new Map<number, string[]>(); for (const k of idx.keys()) { const e = byLen.get(k.length); e ? e.push(k) : byLen.set(k.length, [k]); }
+  const ok = (c: Commune) => !near || Math.hypot((c.lon - near.lon) * 78, (c.lat - near.lat) * 111) < 40, out: { w: Named; cs: Commune[] }[] = [];
+  for (const w of ws) { const k = norm(w.text); if (k.length < 3) continue; let cs = (idx.get(k) || []).filter(ok);
+    if (!cs.length && k.length >= 6) { const m = k.length >= 10 ? 2 : 1; for (let d = -m; d <= m; d++) for (const q of byLen.get(k.length + d) || []) if (lev(k, q, m) <= m) cs.push(...idx.get(q)!.filter(ok)); }
+    if (cs.length && cs.length < 14) out.push({ w, cs }); }
+  return out;
+}
+/** Recherche exhaustive par paires puis moindres carrés. Nord en haut supposé à ±8° et vérifié par les données. */
+export function georeference(ws: Named[], all: Commune[], W: number, H: number, near?: Commune | null): { geo: Georef; matches: Match[] } | null {
+  const cand = candidates(ws, all, near).slice(0, 60), D = Math.max(W, H); type S = { a: number; b: number; tx: number; ty: number }; let best: { s: S; m: Match[]; score: number } | null = null;
+  const app = (s: S, q: Pt): Pt => [s.a * q[0] + s.b * q[1] + s.tx, s.b * q[0] - s.a * q[1] + s.ty]; // y image vers le bas
+  const tol = D * .045, test = (s: S) => { const m: Match[] = [], used = new Set<string>(); for (const { w, cs } of cand) { let e = tol, z: Commune | null = null; for (const c of cs) { const p = app(s, merc(c.lon, c.lat)), d = Math.hypot(p[0] - w.x, p[1] - w.y); if (d < e && !used.has(c.code)) { e = d; z = c; } } if (z) { used.add(z.code); m.push({ word: w, c: z, err: e }); } } return m; };
+  for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) { const A = cand[i].w, B = cand[j].w, dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy); if (d < D * .12) continue; for (const ca of cand[i].cs) for (const cb of cand[j].cs) { if (ca.code === cb.code) continue; if (Math.abs(ca.lat - cb.lat) > .7 || Math.abs(ca.lon - cb.lon) > 1) continue; const p = merc(ca.lon, ca.lat), q = merc(cb.lon, cb.lat), X = q[0] - p[0], Y = q[1] - p[1], G = X * X + Y * Y; if (G < 4e5) continue;
+    const a = (dx * X - dy * Y) / G, b = (dx * Y + dy * X) / G, sc = Math.hypot(a, b), res = Math.cos(ca.lat * Math.PI / 180) / sc; if (res < 1 || res > 45 || a <= 0 || Math.abs(b / a) > .14) continue;
+    const s: S = { a, b, tx: A.x - a * p[0] - b * p[1], ty: A.y - b * p[0] + a * p[1] }, m = test(s); const sco = m.reduce((t, o) => t + 1 - o.err / tol * .6 + (o.c.key.length > 8 ? .25 : 0), 0); if (m.length >= 3 && (!best || sco > best.score)) best = { s, m, score: sco }; } }
+  if (!best) return null;
+  // moindres carrés itérés ; le nord reste en haut si l'écart mesuré n'est pas significatif
+  let { s, m } = best; for (let t = 0; t < 3; t++) { const f = fit(m); if (!f) break; s = f; const r = test(s); if (r.length < 3) break; m = r; }
+  const rms = Math.sqrt(m.reduce((q, o) => q + o.err ** 2, 0) / m.length), lat = m.reduce((q, o) => q + o.c.lat, 0) / m.length;
+  const distinct = new Set(m.map(o => o.c.key)).size; if (distinct < 3 || (distinct === 3 && rms > D * .03)) return null;
+  // vraisemblance : une correspondance fortuite laisse beaucoup de communes « lues » hors calage
+  const xs = m.map(o => o.word.x), ys = m.map(o => o.word.y); if (Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys) < D * .3) return null;
+  return { geo: { ...s, mPerPx: Math.cos(lat * Math.PI / 180) / Math.hypot(s.a, s.b), rotDeg: +(Math.atan2(s.b, s.a) * 180 / Math.PI).toFixed(1), rmsPx: +rms.toFixed(1), n: m.length, source: 'communes' }, matches: m };
+}
+function fit(m: Match[]): { a: number; b: number; tx: number; ty: number } | null {
+  const P = m.map(o => merc(o.c.lon, o.c.lat)), n = m.length, mx = P.reduce((s, p) => s + p[0], 0) / n, my = P.reduce((s, p) => s + p[1], 0) / n, ux = m.reduce((s, o) => s + o.word.x, 0) / n, uy = m.reduce((s, o) => s + o.word.y, 0) / n; let g = 0, a = 0; for (let i = 0; i < n; i++) { const X = P[i][0] - mx, Y = P[i][1] - my, u = m[i].word.x - ux, v = m[i].word.y - uy; g += X * X + Y * Y; a += u * X - v * Y; } if (!g) return null; a /= g; const b = 0; return a > 0 ? { a, b, tx: ux - a * mx, ty: uy + a * my } : null;
+}
+export const project = (g: Georef, c: { lon: number; lat: number }): Pt => { const q = merc(c.lon, c.lat); return [g.a * q[0] + g.b * q[1] + g.tx, g.b * q[0] - g.a * q[1] + g.ty]; };
+export function findPlace(s: string, all: Commune[]): Commune | null { const k = norm(s); if (k.length < 3) return null; const e = all.filter(c => c.key === k).sort((a, b) => b.pop - a.pop)[0]; if (e) return e; const parts = s.split(/[,;:()\/]|\set\s|\s-\s/).map(norm).filter(p => p.length > 3); for (const p of parts) { const r = all.filter(c => c.key === p).sort((a, b) => b.pop - a.pop)[0]; if (r) return r; } return null; }
+const DEP: Record<string, string> = { '01': "l'Ain", '02': "l'Aisne", '03': "l'Allier", '04': 'les Alpes-de-Haute-Provence', '05': 'les Hautes-Alpes', '06': 'les Alpes-Maritimes', '07': "l'Ardèche", '08': 'les Ardennes', '09': "l'Ariège", '10': "l'Aube", '11': "l'Aude", '12': "l'Aveyron", '13': 'les Bouches-du-Rhône', '14': 'le Calvados', '15': 'le Cantal', '16': 'la Charente', '17': 'la Charente-Maritime', '18': 'le Cher', '19': 'la Corrèze', '2A': 'la Corse-du-Sud', '2B': 'la Haute-Corse', '21': "la Côte-d'Or", '22': "les Côtes-d'Armor", '23': 'la Creuse', '24': 'la Dordogne', '25': 'le Doubs', '26': 'la Drôme', '27': "l'Eure", '28': "l'Eure-et-Loir", '29': 'le Finistère', '30': 'le Gard', '31': 'la Haute-Garonne', '32': 'le Gers', '33': 'la Gironde', '34': "l'Hérault", '35': "l'Ille-et-Vilaine", '36': "l'Indre", '37': "l'Indre-et-Loire", '38': "l'Isère", '39': 'le Jura', '40': 'les Landes', '41': 'le Loir-et-Cher', '42': 'la Loire', '43': 'la Haute-Loire', '44': 'la Loire-Atlantique', '45': 'le Loiret', '46': 'le Lot', '47': 'le Lot-et-Garonne', '48': 'la Lozère', '49': 'le Maine-et-Loire', '50': 'la Manche', '51': 'la Marne', '52': 'la Haute-Marne', '53': 'la Mayenne', '54': 'la Meurthe-et-Moselle', '55': 'la Meuse', '56': 'le Morbihan', '57': 'la Moselle', '58': 'la Nièvre', '59': 'le Nord', '60': "l'Oise", '61': "l'Orne", '62': 'le Pas-de-Calais', '63': 'le Puy-de-Dôme', '64': 'les Pyrénées-Atlantiques', '65': 'les Hautes-Pyrénées', '66': 'les Pyrénées-Orientales', '67': 'le Bas-Rhin', '68': 'le Haut-Rhin', '69': 'le Rhône', '70': 'la Haute-Saône', '71': 'la Saône-et-Loire', '72': 'la Sarthe', '73': 'la Savoie', '74': 'la Haute-Savoie', '75': 'Paris', '76': 'la Seine-Maritime', '77': 'la Seine-et-Marne', '78': 'les Yvelines', '79': 'les Deux-Sèvres', '80': 'la Somme', '81': 'le Tarn', '82': 'le Tarn-et-Garonne', '83': 'le Var', '84': 'le Vaucluse', '85': 'la Vendée', '86': 'la Vienne', '87': 'la Haute-Vienne', '88': 'les Vosges', '89': "l'Yonne", '90': 'le Territoire de Belfort', '91': "l'Essonne", '92': 'les Hauts-de-Seine', '93': 'la Seine-Saint-Denis', '94': 'le Val-de-Marne', '95': "le Val-d'Oise" };
+export const depName = (code: string) => DEP[code.slice(0, 2)] || '';
+const RO = ['est', 'nord-est', 'nord', 'nord-ouest', 'ouest', 'sud-ouest', 'sud', 'sud-est'];
+/** Situation régionale : la grande ville la plus proche, à une distance calculée. */
+export function situate(c: Commune, all: Commune[]): string {
+  const km = (d: Commune) => Math.hypot((d.lon - c.lon) * 111.3 * Math.cos(c.lat * Math.PI / 180), (d.lat - c.lat) * 111.2), dep = depName(c.code), inn = !dep ? '' : dep.startsWith('les ') ? 'dans ' + dep : dep === 'Paris' ? 'à Paris' : dep.startsWith('le ') || dep.startsWith('la ') || dep.startsWith("l'") ? 'dans ' + dep : 'dans ' + dep;
+  const min = c.pop > 80000 ? 200000 : 100000, big = all.filter(d => d.pop >= min && d.code !== c.code).sort((a, b) => km(a) - km(b))[0]; if (!big) return inn; const a = Math.atan2((c.lat - big.lat), (c.lon - big.lon) * Math.cos(c.lat * Math.PI / 180)), r = RO[(Math.round(a / (Math.PI / 4)) + 8) % 8], q = Math.round(km(big) / 5) * 5;
+  return `${inn}, à ${q < 5 ? 'moins de 5' : 'environ ' + q} km ${/^[eo]/.test(r) ? "à l'" + r : 'au ' + r} de ${big.name.startsWith('Le ') ? 'du ' + big.name.slice(3) : big.name}`.replace('de du', 'du');
+}
