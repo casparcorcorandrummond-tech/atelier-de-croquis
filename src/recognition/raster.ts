@@ -1,5 +1,5 @@
 import type { Pt } from '../core/types';
-import { chaikin, dist, lineLen, rdp } from '../core/geom';
+import { dist, fair, lineDist, lineLen, rdp, resample, segDist } from '../core/geom';
 
 /** Flou gaussien approché par trois flous de boîte ; bords renormalisés. */
 export function blur(a: Float32Array, w: number, h: number, sigma: number): Float32Array {
@@ -38,32 +38,48 @@ export function sieve(L: Uint8Array, w: number, h: number, min: (lab: number) =>
   return L;
 }
 export interface Region { lab: number; rings: Pt[][]; px: number[] }
-/** Vectorise une partition en conservant la topologie : chaque arc commun est simplifié une seule fois, dans un sens canonique. */
+/** Écart maximal toléré entre un contour dessiné et la limite détectée : 0,35 % de la largeur de la carte. */
+export const MAX_SHIFT = .0035;
+/** Arcs dont un segment en croise un autre (recherche par cases). */
+function crossings(A: Pt[][], cell: number): Set<number> {
+  const H = new Map<string, [number, number][]>(), bad = new Set<number>(), side = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), eq = (a: Pt, b: Pt) => a[0] === b[0] && a[1] === b[1];
+  A.forEach((l, n) => { for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i], x1 = Math.floor(Math.max(a[0], b[0]) / cell), y1 = Math.floor(Math.max(a[1], b[1]) / cell);
+    for (let x = Math.floor(Math.min(a[0], b[0]) / cell); x <= x1; x++) for (let y = Math.floor(Math.min(a[1], b[1]) / cell); y <= y1; y++) { const k = x + ',' + y, o = H.get(k); if (!o) { H.set(k, [[n, i]]); continue; }
+      for (const [m, j] of o) { const c = A[m][j - 1], d = A[m][j]; if (eq(a, c) || eq(a, d) || eq(b, c) || eq(b, d)) continue; if (side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0 && Math.min(segDist(a, c, d), segDist(b, c, d), segDist(c, a, b), segDist(d, a, b)) < cell) { bad.add(m); bad.add(n); } } o.push([n, i]); } } });
+  return bad;
+}
+/** Vectorise une partition en conservant la topologie : chaque arc commun est lissé une seule fois, dans un sens canonique.
+ *  Le lissage suit l'arc (moyenne gaussienne de ses milieux d'arêtes) : il efface l'escalier de la grille sans déplacer la limite
+ *  de plus de MAX_SHIFT. Si deux arcs lissés se croisent, ils sont repris avec un lissage plus faible, jusqu'au tracé brut. */
 export function vectorize(L: Uint8Array, w: number, h: number, k: number, eps: number, smooth = 2): Region[] {
   const { id, C } = components(L, w, h), V = w + 1;
   const at = (x: number, y: number) => x < 0 || y < 0 || x >= w || y >= h ? -1 : id[y * w + x];
   const node = (v: number) => { const x = v % V, y = (v - x) / V; if ((x === 0 || x === w) && (y === 0 || y === h)) return true; const a = at(x - 1, y - 1), b = at(x, y - 1), c = at(x - 1, y), d = at(x, y); return new Set([a, b, c, d]).size > 2 || (a === d && b === c && a !== b); };
-  const P = (v: number): Pt => [(v % V) * k, Math.floor(v / V) * k];
-  const arc = (A: number[]): Pt[] => {
-    const e = A.length - 1; const f = A[0] > A[e] || (A[0] === A[e] && A[1] > A[e - 1]); const p = (f ? A.slice().reverse() : A).map(P); let z: Pt[];
-    if (A[0] === A[e]) { let j = 0, m = 0; p.forEach((q, i) => { const d = dist(q, p[0]); if (d > m) { m = d; j = i; } }); z = [...rdp(p.slice(0, j + 1), eps).slice(0, -1), ...rdp(p.slice(j), eps)]; } else z = rdp(p, eps);
-    z = chaikin(z, smooth); return f ? z.reverse() : z;
-  };
-  return C.map(c => {
+  const P = (v: number): Pt => [(v % V) * k, Math.floor(v / V) * k], key = new Map<string, number>(), raw: number[][] = [];
+  const arc = (A: number[]): [number, boolean] => { const e = A.length - 1, f = A[0] > A[e] || (A[0] === A[e] && A[1] > A[e - 1]), q = f ? A.slice().reverse() : A, n = q[0] + '_' + q[1]; let j = key.get(n); if (j === undefined) { j = raw.length; key.set(n, j); raw.push(q); } return [j, f]; };
+  const R0 = C.map(c => {
     const E = new Map<number, number[]>(), add = (a: number, b: number) => { const e = E.get(a); e ? e.push(b) : E.set(a, [b]); };
     for (const i of c.px) { const x = i % w, y = (i - x) / w, v = y * V + x; if (at(x, y - 1) !== c.id) add(v, v + 1); if (at(x + 1, y) !== c.id) add(v + 1, v + 1 + V); if (at(x, y + 1) !== c.id) add(v + 1 + V, v + V); if (at(x - 1, y) !== c.id) add(v + V, v); }
-    const rings: Pt[][] = [];
+    const rings: [number, boolean][][] = [];
     while (E.size) {
       const s = E.keys().next().value as number; let a = s, prev = -1; const R: number[] = [];
       do { R.push(a); const e: number[] = E.get(a)!; let j = 0; if (e.length > 1 && prev >= 0) { const d = a - prev, right = d === 1 ? V : d === V ? -1 : d === -1 ? -V : 1; j = Math.max(0, e.findIndex(b => b - a === right)); } const b = e.splice(j, 1)[0]; if (!e.length) E.delete(a); prev = a; a = b; } while (a !== s && E.has(a));
-      const N = R.map((v, i) => node(v) ? i : -1).filter(i => i >= 0); let out: Pt[] = [];
-      if (!N.length) { let m = 0; R.forEach((v, i) => { if (v < R[m]) m = i; }); const Q = [...R.slice(m), ...R.slice(0, m), R[m]]; out = arc(Q).slice(0, -1); }
-      else N.forEach((i, q) => { const m = N[(q + 1) % N.length], A = m > i ? R.slice(i, m + 1) : [...R.slice(i), ...R.slice(0, m + 1)]; out.push(...arc(A).slice(0, -1)); });
-      if (out.length > 2) rings.push(out);
+      const N = R.map((v, i) => node(v) ? i : -1).filter(i => i >= 0);
+      if (!N.length) { let m = 0; R.forEach((v, i) => { if (v < R[m]) m = i; }); rings.push([arc([...R.slice(m), ...R.slice(0, m), R[m]])]); }
+      else rings.push(N.map((i, q) => { const m = N[(q + 1) % N.length]; return arc(m > i ? R.slice(i, m + 1) : [...R.slice(i), ...R.slice(0, m + 1)]); }));
     }
-    const A = (r: Pt[]) => { let s = 0; r.forEach((a, i) => { const b = r[(i + 1) % r.length]; s += a[0] * b[1] - b[0] * a[1]; }); return Math.abs(s); };
-    rings.sort((a, b) => A(b) - A(a)); return { lab: c.lab, rings, px: c.px };
-  }).filter(r => r.rings.length);
+    return { lab: c.lab, px: c.px, rings };
+  });
+  const free = (q: number[]) => q[0] === q[q.length - 1] && !node(q[0]), X = w * k, Y = h * k, sig = 3.9 * smooth * eps / k, max = Math.max(w, h) * MAX_SHIFT * k;
+  const draw = (q: number[], f: number): Pt[] => {
+    const p = q.map(P), cl = free(q), e = f ? k * .1 : 0; let m = p;
+    if (f) { const mid = p.slice(1).map((b, i): Pt => [(p[i][0] + b[0]) / 2, (p[i][1] + b[1]) / 2]); if (cl) { m = fair(mid, sig * f, max, true); m.push(m[0]); } else m = fair([p[0], ...mid, p[p.length - 1]], sig * f, max); m = m.map(a => [Math.min(X, Math.max(0, a[0])), Math.min(Y, Math.max(0, a[1]))]); }
+    if (smooth) { if (!f) return m; } else if (!eps) return m; const t = smooth ? e : eps;
+    if (q[0] === q[q.length - 1]) { let j = 0, b = 0; m.forEach((a, i) => { const d = dist(a, m[0]); if (d > b) { b = d; j = i; } }); return [...rdp(m.slice(0, j + 1), t).slice(0, -1), ...rdp(m.slice(j), t)]; } return rdp(m, t);
+  };
+  const F = [1, .6, .3, 0], lv = raw.map(() => 0), A = raw.map(q => draw(q, smooth ? 1 : 0)); if (smooth) for (let t = 0; t < 12; t++) { const bad = [...crossings(A, 3 * k)].filter(i => lv[i] < 3); if (!bad.length) break; for (const i of bad) A[i] = draw(raw[i], F[++lv[i]]); }
+  const area = (r: Pt[]) => { let s = 0; r.forEach((a, i) => { const b = r[(i + 1) % r.length]; s += a[0] * b[1] - b[0] * a[1]; }); return Math.abs(s); };
+  return R0.map(c => ({ lab: c.lab, px: c.px, rings: c.rings.map(r => r.flatMap(([j, f]) => (f ? A[j].slice().reverse() : A[j]).slice(0, -1))).filter(r => r.length > 2).sort((a, b) => area(b) - area(a)) })).filter(r => r.rings.length);
 }
 /** Amincissement de Zhang-Suen. */
 export function thin(m: Uint8Array, w: number, h: number): Uint8Array {
@@ -95,5 +111,17 @@ export function traceLines(mask: Uint8Array, w: number, h: number, k: number, op
     if (best) { const x = best.a ? L[best.i] : L[best.i].slice().reverse(), y = best.b ? L[best.j].slice().reverse() : L[best.j]; L[best.i] = [...x, ...y]; L.splice(best.j, 1); go = true; }
     if (L.length > 900) { L.sort((a, b) => b.length - a.length); L.length = 900; }
   }
-  return { lines: L.filter(l => lineLen(l) >= opt.min * k).map(l => chaikin(rdp(l, opt.eps * k), 2)), nodes };
+  return { lines: fairLines(L.filter(l => lineLen(l) >= opt.min * k), w, h, k, opt.eps), nodes };
+}
+/** Mise au net d'un réseau : crochets terminaux retirés, ondulations de la grille lissées, extrémités conduites jusqu'au cadre ou à la ligne rejointe. */
+export function fairLines(L: Pt[][], w: number, h: number, k: number, eps: number): Pt[][] {
+  const D = Math.max(w, h), W = w * k, H = h * k, hook = Math.round(D * .03), rim = 6 * k, edge = (p: Pt) => Math.min(p[0], p[1], W - p[0], H - p[1]); const S = L.map(l => resample(l, k)), touch = (p: Pt, i: number) => S.some((o, j) => j !== i && lineDist(p, o) < 2.5 * k);
+  const ends = S.map((l, i) => [touch(l[0], i), touch(l[l.length - 1], i)]);
+  const trim = (l: Pt[]) => { if (l.length < hook * 3 || edge(l[0]) < rim) return l; const v = (a: Pt, b: Pt) => { const d = dist(a, b) || 1; return [(a[0] - b[0]) / d, (a[1] - b[1]) / d]; }, u = v(l[hook], l[hook * 2]); let c = 0; for (let t = 0; t < hook - 4; t++) { const q = v(l[t], l[t + 5]); if (q[0] * u[0] + q[1] * u[1] < .34) c = t + 5; } return l.slice(c); };
+  const out = S.map((l, i) => { let q = ends[i][0] ? l : trim(l); if (!ends[i][1]) q = trim(q.slice().reverse()).reverse();
+    q = fair(q, 4.5 * eps, D * MAX_SHIFT * k); const ext = (a: Pt[]) => { const p = a[0], d = edge(p); if (d <= 0 || d > rim) return a; const o = a[Math.min(a.length - 1, 8)], n = dist(p, o) || 1, x = (p[0] - o[0]) / n, y = (p[1] - o[1]) / n; const t = Math.min(x < 0 ? p[0] / -x : x > 0 ? (W - p[0]) / x : 1e9, y < 0 ? p[1] / -y : y > 0 ? (H - p[1]) / y : 1e9); return t < rim * 1.8 ? [[p[0] + x * t, p[1] + y * t] as Pt, ...a] : a; };
+    return ext(ext(q).reverse()).reverse(); });
+  // une ligne qui rejoignait une autre continue de la toucher après lissage
+  const near = (p: Pt, l: Pt[]) => l.reduce((b, q) => dist(q, p) < dist(b, p) ? q : b); out.forEach((l, i) => [0, 1].forEach(e => { if (!ends[i][e]) return; const p = e ? l[l.length - 1] : l[0]; let b: Pt | null = null; out.forEach((o, j) => { if (j === i) return; const q = near(p, o); if (!b || dist(q, p) < dist(b, p)) b = q; }); if (b && dist(b, p) > .1 * k && dist(b, p) < 5 * k) e ? l.push(b) : l.unshift(b); }));
+  return out.map(l => rdp(l, .1 * k)).filter(l => l.length > 1);
 }
