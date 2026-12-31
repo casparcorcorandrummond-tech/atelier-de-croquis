@@ -55,6 +55,6 @@ const RO = ['est', 'nord-est', 'nord', 'nord-ouest', 'ouest', 'sud-ouest', 'sud'
 /** Situation régionale : la grande ville la plus proche, à une distance calculée. */
 export function situate(c: Commune, all: Commune[]): string {
   const km = (d: Commune) => Math.hypot((d.lon - c.lon) * 111.3 * Math.cos(c.lat * Math.PI / 180), (d.lat - c.lat) * 111.2), dep = depName(c.code), inn = !dep ? '' : dep.startsWith('les ') ? 'dans ' + dep : dep === 'Paris' ? 'à Paris' : dep.startsWith('le ') || dep.startsWith('la ') || dep.startsWith("l'") ? 'dans ' + dep : 'dans ' + dep;
-  const min = c.pop > 80000 ? 200000 : 100000, big = all.filter(d => d.pop >= min && d.code !== c.code).sort((a, b) => km(a) - km(b))[0]; if (!big) return inn; const a = Math.atan2((c.lat - big.lat), (c.lon - big.lon) * Math.cos(c.lat * Math.PI / 180)), r = RO[(Math.round(a / (Math.PI / 4)) + 8) % 8], q = Math.round(km(big) / 5) * 5;
+  const min = 100000, big = all.filter(d => d.pop >= min && d.code !== c.code).sort((a, b) => km(a) - km(b))[0]; if (!big) return inn; const a = Math.atan2((c.lat - big.lat), (c.lon - big.lon) * Math.cos(c.lat * Math.PI / 180)), r = RO[(Math.round(a / (Math.PI / 4)) + 8) % 8], q = Math.round(km(big) / 5) * 5;
   return `${inn}, à ${q < 5 ? 'moins de 5' : 'environ ' + q} km ${/^[eo]/.test(r) ? "à l'" + r : 'au ' + r} de ${big.name.startsWith('Le ') ? 'du ' + big.name.slice(3) : big.name}`.replace('de du', 'du');
 }

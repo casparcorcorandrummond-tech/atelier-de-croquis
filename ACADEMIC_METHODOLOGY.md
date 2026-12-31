@@ -18,6 +18,19 @@ L'Atelier n'est affilié ni à l'ENS de Lyon ni à l'IGN. Aucun jury ni enseigna
 | Agrégation externe 2022 ([rapport](https://geoconfluences.ens-lyon.fr/fichiers/rapports-du-jury/agregation-externe-de-geographie/geo-2022.pdf)) | Le blanc doit être expliqué en légende ; un croquis ne peut être muet | Entrée de légende pour le blanc ; toponymes |
 | Agrégation externe 2018, 2019, 2025 | Qualité plutôt que quantité ; titre problématisé ; dimension argumentative | 8 à 15 figurés en mode Concours ; titre propre au territoire |
 
+### Compléments issus d'extraits de recherche
+
+Chaque ligne résume un extrait affiché par le moteur de recherche. Aucun de ces rapports n'a été lu en entier.
+
+| Source officielle | Ce que l'extrait indique | Conséquence |
+|---|---|---|
+| [ENS de Lyon 2025](https://www.ens-lyon.fr/sites/default/files/2025-11/G%C3%A9ographie%202025%20RELU.pdf) | Reprendre les termes du sujet dans une légende construite et problématisée ; illustration souhaitable mais non obligatoire ; le parcellaire agricole ne se voit pas directement sur la carte ; à l'oral, parties déséquilibrées et commentaires trop courts | Le sujet est rappelé dans la question et l'étudiant est invité à reprendre ses termes ; aucun parcellaire n'est déduit ; erreur signalée en mode Khôlle |
+| [ENS de Lyon 2023](https://www.ens-lyon.fr/sites/default/files/2023-12/Geographie-2023-V2.pdf) | Prudence sur les toponymes ; localiser par des repères ou des distances ; des parties entières consacrées à des conflits d'usage non visibles sur la carte | Aucun conflit ni aucune fonction n'est affirmé |
+| [ENS de Lyon 2021](https://www.ens-lyon.fr/sites/default/files/2021-11/G%C3%A9ographie_ENSL_2021.pdf) | Hypothèses appréciées si elles restent crédibles et fondées sur des observations | Observations et interprétations sont distinguées |
+| Oral de l'ENS de Lyon (extrait non rattaché avec certitude à une année) | Le jury n'attend pas de production graphique à l'oral ; il invite à quantifier | Le croquis du mode Khôlle est un support de préparation, pas une pièce attendue |
+| [Géoconfluences, « Carte, croquis, schéma »](https://geoconfluences.ens-lyon.fr/glossaire/carte-croquis-schema) | Un croquis est réalisé à la main à partir d'un fond de carte pourvu d'une échelle et, si nécessaire, d'une orientation | Modèle à recopier ; échelle et nord affichés s'ils sont établis |
+| [Géoconfluences, « Figuré »](https://geoconfluences.ens-lyon.fr/glossaire/figure) | Figurés ponctuels, linéaires et surfaciques, repris en légende | Trois implantations, une entrée par figuré |
+
 L'agrégation est un autre concours : ses rapports complètent ceux de l'ENS, ils ne les remplacent pas.
 
 ## Conseils pédagogiques non officiels
@@ -32,6 +45,9 @@ Relèvent de l'usage des classes préparatoires et des manuels (par exemple Tian
 4. **Pas de flèche automatique.** Une carte topographique ne montre pas de flux.
 5. **Pas de glacier par défaut.** Il faut une forme reconnue et un point coté lu à 2 500 m ou plus.
 6. **Pas d'entrée de légende vide.** Une entrée n'existe que si un objet dessiné la porte.
-7. **Plan variable.** L'ordre et le nombre des parties dépendent du type d'espace mesuré.
+7. **Semis régulier seulement s'il est net.** L'écart de l'indice de Clark-Evans à 1 doit dépasser deux erreurs types.
+8. **Pas de vocabulaire présumé.** « Port », « bocage », « montagne » ou « littoral bas » ne sont pas déduits d'une forme seule ; « montagne » exige des altitudes lues.
+9. **Le sujet n'est pas interprété.** Il est cité dans la problématique ; l'étudiant l'articule lui-même au croquis.
+10. **Plan variable, trois parties au plus.** L'ordre et le nombre des parties dépendent du type d'espace mesuré.
 
 La base utilisée par le logiciel est `src/reasoning/ontology.ts` ; les règles sont dans `src/reasoning/interpret.ts`.
