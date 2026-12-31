@@ -26,7 +26,9 @@ image ─ ingest ─┬─ infer (worker, ONNX/WASM) ─ grilles surfaces + lign
 
 - **ONNX Runtime en WebAssembly**, dans un worker : fonctionne sans WebGPU, l'interface reste fluide.
 - **Réseau de segmentation plutôt que modèle de langage** : il localise, il est vérifiable et il pèse quelques mégaoctets. Un modèle multimodal local en pèserait des centaines et peut inventer.
-- **Calage par les communes** : les noms lus sont comparés au référentiel embarqué ; une position cohérente d'au moins trois communes donne échelle et nord. Sinon rien n'est affiché.
+- **Calage par les communes** : les noms lus sont comparés au référentiel embarqué ; une position cohérente d'au moins trois communes sert à nommer les lieux ; il en faut cinq, avec une marge de 2,5 %, pour afficher l'échelle et le nord. La rotation est mesurée entre −8° et +8°, jamais supposée nulle. Sinon rien n'est affiché.
+- **Omissions** : `analyse.ts` garde tout objet écarté, masqué et motivé ; `ecartes.ts` le remet ; les fragments trop petits sont comptés dans `Project.omissions`.
+- **Sujet** : `themes.ts` lit un ou deux thèmes ; `interpret.ts` traite un sujet croisé par une relation mesurée.
 - **Interprétation par règles** : chaque phrase remonte à une mesure (`Metrics`).
 - **Chemins relatifs et cache local** : compatible GitHub Pages, utilisable hors connexion après la première génération.
 

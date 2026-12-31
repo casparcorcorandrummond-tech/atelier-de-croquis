@@ -1,6 +1,6 @@
 # Atelier de croquis
 
-Un outil gratuit pour les étudiants de CPGE : déposez une carte topographique IGN ou une photographie aérienne, obtenez un croquis de géographie avec titre, problématique et légende organisée, corrigez-le, téléchargez-le.
+Un outil gratuit pour les étudiants de CPGE : déposez une carte topographique IGN, obtenez un croquis de géographie avec titre, problématique et légende organisée, corrigez-le, téléchargez-le.
 
 - **Rien à installer**, ni compte, ni clé, ni paiement.
 - **Votre image ne quitte pas votre appareil** : tout le calcul se fait dans le navigateur.
@@ -11,9 +11,11 @@ L'outil vise les exigences des épreuves de géographie, sans validation à ce j
 
 ## Limites principales
 
-- Les SCAN 25 et TOP 25 (accès restreint) **n'ont pas été testés** : les essais portent sur le Plan IGN et sur des imitations de cartes au 1/25 000.
+- Les SCAN 25 et TOP 25 (accès restreint) ne sont **pas validés** : aucune vraie feuille n'a été testée, les essais portent sur le Plan IGN et sur des imitations de cartes au 1/25 000.
 - L'échelle n'est affichée que si les noms de communes permettent de la calculer ; sinon, l'outil guide un calage en deux clics.
-- Les photographies et les cartes anciennes sont lues moins sûrement.
+- Les photographies aériennes ne sont pas prises en charge : le modèle entraîné confond parfois mer et terre.
+- Les cartes anciennes sont lues moins sûrement.
+- En mode Concours, une partie des routes et des cours d'eau n'est pas dessinée. Les objets écartés sont listés dans l'onglet Vérifier.
 
 Mesures et détail : [VALIDATION_REPORT.md](VALIDATION_REPORT.md), [MODEL_CARD.md](MODEL_CARD.md).
 

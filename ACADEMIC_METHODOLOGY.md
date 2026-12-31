@@ -51,3 +51,7 @@ Relèvent de l'usage des classes préparatoires et des manuels (par exemple Tian
 10. **Plan variable, trois parties au plus.** L'ordre et le nombre des parties dépendent du type d'espace mesuré.
 
 La base utilisée par le logiciel est `src/reasoning/ontology.ts` ; les règles sont dans `src/reasoning/interpret.ts`.
+
+## Accès aux rapports de l'ENS
+
+Les rapports 2023 et 2024 n'ont pas pu être lus en entier : le site de l'ENS présente un contrôle anti-robot, que nous n'avons pas contourné. Les points attribués aux jurys dans ce document viennent d'extraits publics et restent à confronter aux textes complets.

@@ -21,3 +21,7 @@
 - **SCAN 25 et TOP 25 jamais vus** : les scores synthétiques ne prouvent rien sur ces cartes.
 - Confusions connues : forêt et bois urbains, espaces ouverts et friches des zones portuaires, seuil de pente de 20 %, tronçons de voie ferrée manqués.
 - Cartes anciennes : expérimental, non mesuré.
+
+## Modèle « photo » : entraîné, non publié
+
+5 000 pas sur BD ORTHO. Sur 15 photographies de territoires jamais vus : 69 % de la surface bien classée, 88 % de justesse pour les routes principales, environ une surface inventée par croquis. À L'Aiguillon et à Fos, mer et terre sont confondues par endroits : une erreur de fait inacceptable. L'outil refuse donc les photographies.

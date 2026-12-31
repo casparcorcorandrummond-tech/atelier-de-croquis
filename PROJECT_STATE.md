@@ -1,8 +1,9 @@
 # État du projet
 
-- **Phase** : mise en ligne de la version 2.0.0 (cartes).
-- **Fait** : moteur, modèle carte, interprétation, éditeur, exports, essais, documents.
-- **En cours** : modèle photo (`ml/train.py --mode photo`), à exporter vers `public/models/photo.onnx` puis à mesurer ; sans lui, l'outil annonce que les photographies ne sont pas encore lues.
-- **À faire** : comparer la précision des architectures ; essais automatiques d'édition ; relecture par des enseignants ; essais sur de vraies TOP 25 ; lecture intégrale des rapports de jury.
-- **Blocages** : SCAN 25 en accès restreint ; ens-lyon.fr et major-prepa.com inaccessibles depuis l'environnement de développement.
+- **Phase** : version 2.1.0 (cartes).
+- **Fait** : moteur, modèle carte, interprétation par thème et sujets croisés, journal des omissions, éditeur, exports, essais, documents.
+- **Écarté pour l'instant** : photographies. Le modèle est entraîné (`ml/train.py --mode photo`) mais confond parfois mer et terre sur les territoires de test ; `photo.onnx` n'est pas livré et l'outil refuse clairement les photographies.
+- **À faire** : essais sur de vraies TOP 25 ; relecture par des enseignants ; lecture intégrale des rapports de jury ; rappel des routes et des voies ferrées ; Safari, Firefox et téléphone réel.
+- **Blocages** : SCAN 25 et TOP 25 en accès restreint ; ens-lyon.fr affiche un contrôle anti-robot, non contourné.
+- **Retour en arrière** : voir `DEPLOYMENT.md`.
 - **Décisions** : voir `ARCHITECTURE.md`. **Mesures** : voir `VALIDATION_REPORT.md`.
