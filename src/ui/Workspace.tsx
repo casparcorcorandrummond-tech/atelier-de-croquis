@@ -20,6 +20,7 @@ export function Workspace({ ses, onSave, onHome }: { ses: Session; onSave: (p: P
   const set = useCallback((n: Project, mark = true) => { setP0(o => { if (mark) { undo.current.push(o); if (undo.current.length > 80) undo.current.shift(); redo.current = []; } return n; }); dirty.current = true; }, []);
   const go = useCallback((a: typeof undo, b: typeof redo) => { const n = a.current.pop(); if (!n) return; setP0(o => { b.current.push(o); return n; }); dirty.current = true; tick(v => v + 1); }, []);
   useEffect(() => { const t = setTimeout(() => { onSave(P).catch(() => {}); }, 900); return () => clearTimeout(t); }, [P]); // eslint-disable-line
+  useEffect(() => { (globalThis as any).__atelier = { project: P, timing: raw.current?.timing }; }, [P]); // lecture seule, pour les essais automatisés
   const setTool = (t: Tool) => { setTool0(t); setDraft([]); if (t !== 'select') setSel(null); };
   const S = P.features.find(f => f.id === sel) || null, item = (id?: string) => P.interp.items.find(i => i.id === id), patch = (id: string, x: Partial<Feature>) => set({ ...P, features: P.features.map(f => f.id === id ? { ...f, ...x } : f) });
   const patchI = (x: Partial<Project['interp']>, mark = true) => set({ ...P, interp: { ...P.interp, ...x } }, mark);

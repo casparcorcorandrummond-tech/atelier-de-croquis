@@ -26,13 +26,15 @@ class DS(torch.utils.data.Dataset):
             if v.max()<.93 or v.sum()<.2 and t==3 or not s.tr: break   # évite les cadres vides
         im=rs(np.array(A[y:y+w,x:x+w]),CR,cv2.INTER_AREA if f>1 else cv2.INTER_CUBIC); o=CR//2
         L=np.array(s.m(k,"line")[Y:Y+W,X:X+W]); S=rs(S,o,cv2.INTER_NEAREST)
-        L=(cv2.resize(L.astype(np.float32),(o,o),interpolation=cv2.INTER_AREA)>.22).astype(np.uint8)
+        L=L.astype(np.float32); L=np.concatenate([cv2.resize(L[...,c:c+3],(o,o),interpolation=cv2.INTER_AREA) for c in(0,3,6)],-1); L=(L>.22).astype(np.uint8)
         wl=np.ones(9,np.float32)
         if src.startswith("synth"): 
             tx=np.array(s.m(k,src+"_txt")[Y:Y+W,X:X+W]).astype(np.float32); L[...,8]=cv2.resize(tx,(o,o),interpolation=cv2.INTER_AREA)>.15
         else: wl[8]=0
         if src=="scan50": # carte de 1950 : l'occupation du sol a changé, seuls eau, voie ferrée et relief restent comparables
             S=np.where(S==1,1,255).astype(np.uint8); wl[[0,1,2,5]]=0
+        if s.mode=="carte" and src!="bduni": # zonage d'activités non figuré loin des bâtiments : hors perte
+            r0=max(3,int(18*o/W)); S[(S==6)&(cv2.dilate(L[...,5].copy(),np.ones((2*r0+1,)*2,np.uint8))==0)]=255
         if s.mode=="carte" and src in("plan15","plan14"): S[S==4]=255  # vigne non figurée à ces échelles
         if s.mode=="photo": wl[6:8]=.3
         if s.tr:
