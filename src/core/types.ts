@@ -26,7 +26,7 @@ export interface Feature {
 
 export interface LegendItem { id: string; part: string; label: string; fig: string; color?: string; why: string; hidden?: boolean }
 export interface LegendPart { id: string; title: string }
-export interface Georef { a: number; b: number; tx: number; ty: number; mPerPx: number; rotDeg: number; rmsPx: number; n: number; source: 'communes' | 'manuel' }
+export interface Georef { a: number; b: number; tx: number; ty: number; mPerPx: number; rotDeg: number; rmsPx: number; n: number; err?: number; source: 'communes' | 'manuel' }
 export interface Observation { id: string; text: string; measure?: string; conf: number; status: Status; refs: string[] }
 export interface Interpretation {
   title: string; problematique: string; parts: LegendPart[]; items: LegendItem[];

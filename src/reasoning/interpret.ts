@@ -3,7 +3,7 @@ import type { Feature, Interpretation, LegendItem, LegendPart, Mode, Observation
 import type { Metrics } from './analyse';
 import { VOCAB } from './ontology';
 import { dist, uid } from '../core/geom';
-export interface Ctx { place: string; subject: string; mode: Mode; m: Metrics; features: Feature[]; warnings: string[]; river: string | null; seaName: string | null; situation: string; mPerPx: number | null; W: number; H: number; mainName: string | null; secondNames: string[]; spots: number[]; photo: boolean; historical: boolean }
+export interface Ctx { place: string; subject: string; mode: Mode; m: Metrics; features: Feature[]; warnings: string[]; river: string | null; seaName: string | null; situation: string; mPerPx: number | null; W: number; H: number; mainName: string | null; secondNames: string[]; spots: number[]; found?: string[]; photo: boolean; historical: boolean }
 const p100 = (v: number) => Math.round(v * 100);
 const V = /^[aeiouyhâàéèêëîïôöûü]/i;
 export const de = (n: string) => /^Les /.test(n) ? 'des ' + n.slice(4) : /^Le /.test(n) ? 'du ' + n.slice(3) : V.test(n) && !/^(Hy|Ha|Hé|Ho)/.test(n) ? "d'" + n : 'de ' + n;
@@ -65,7 +65,7 @@ export function interpret(c: Ctx): Interpretation {
   if (m.sea) {
     sec(wet ? 'Un littoral aux contours incertains, entre terre et eau' : contr || mont ? 'Un littoral au contact d’un arrière-pays accidenté' : 'Un contact direct entre la terre et la mer', [seaL, estL, tcL, riL, peL, contr || mont ? fpL : false, voL]);
     sec(onCoast ? 'Une occupation attirée par le rivage' : 'Une occupation qui ne se réduit pas au rivage', [denL, urbL, actL, pmL, psL, noL]);
-    if (has('autoroute') || has('voie_ferree') || m.mainRoadLen > .6) { sec('Des axes qui relient le littoral à l’intérieur', [auL, roL, rsL, raL, frL]); sec('Un arrière-pays ouvert, boisé ou cultivé', [vigL, openL, prL, forestL, laL, snL]); }
+    if (has('autoroute') || has('voie_ferree') || m.mainRoadLen > .6) { sec('Un arrière-pays relié au littoral par des axes', [auL, roL, rsL, raL, frL, vigL, openL, prL, forestL, laL, snL]); }
     else sec('Un arrière-pays ouvert, desservi par un réseau léger', [vigL, openL, prL, forestL, laL, roL, rsL, frL, snL]);
   } else if (mont) {
     sec('Des versants qui réduisent l’espace disponible', [fpL, voL, glL, laL, forestL, rpL]);
@@ -113,8 +113,8 @@ export function interpret(c: Ctx): Interpretation {
   else { th = `${m.primacy > .55 ? 'une ville' : 'des noyaux urbains'}${vR ? ` sur ${laRiv(vR)}` : ''} ${hub ? 'au carrefour des axes' : 'et ses axes'}, au contact de vastes espaces ouverts`; q = `Comment ${m.primacy > .55 && main ? main : 'le noyau urbain'} organise-t-${m.primacy > .55 ? 'elle' : 'il'} l’espace environnant, entre axes, activités et espaces ouverts ?`.replace(/organise-t-elle/, 'organise-t-il').replace(/^Comment (.+?) organise-t-il/, (_, n) => m.primacy > .55 && main ? `Comment la ville ${de(n)} organise-t-elle` : `Comment ${n} organise-t-il`); }
   const title = `${P} : ${th}`; if (c.subject.trim()) q = `${q} (à relier au sujet : « ${c.subject.trim()} »)`;
   // --- Incertitudes, plan oral, vocabulaire, questions -------------------
-  const unc = [...c.warnings]; const low = F.filter(f => f.status === 'incertain' && !f.hidden).length; if (low) unc.push(`${low} objet${low > 1 ? 's' : ''} de confiance faible, à confirmer dans l’onglet Vérifier.`);
-  if (!c.mPerPx) unc.push('Échelle non établie : trop peu de noms de communes ont été reconnus. Calez la carte ou mesurez une distance connue.'); if (!c.photo && has('espace_ouvert')) unc.push('La carte topographique ne distingue pas cultures et prairies : la vocation agricole reste une hypothèse.');
+  const unc = [...c.warnings]; if (c.found?.length === 1 && !c.mPerPx) unc.push(`Territoire identifié par un seul nom lu (${c.found[0]}) : à vérifier.`); const low = F.filter(f => f.status === 'incertain' && !f.hidden).length; if (low) unc.push(`${low} objet${low > 1 ? 's' : ''} de confiance faible, à confirmer dans l’onglet Vérifier.`);
+  if (!c.mPerPx) unc.push(`Échelle non établie : les noms de communes lus ne suffisent pas à la calculer sans risque d’erreur. Dans l’onglet Habillage, utilisez « Caler sur deux communes »${c.found && c.found.length > 1 ? ` : cliquez par exemple le centre de ${c.found[0]}, puis celui de ${c.found[1]}` : ''}, ou mesurez une distance connue.`); if (!c.photo && has('espace_ouvert')) unc.push('La carte topographique ne distingue pas cultures et prairies : la vocation agricole reste une hypothèse.');
   if (has('urbain')) unc.push('Un document unique ne date pas l’urbanisation : ne parlez de périurbanisation ou d’étalement récent qu’avec une carte ancienne ou une statistique.'); if (c.photo) unc.push('Sur une photographie, le relief et la hiérarchie des routes sont peu lisibles : ces éléments sont réduits au minimum.'); if (c.historical) unc.push('Carte ancienne : le réseau a été entraîné surtout sur des cartes récentes, la reconnaissance est expérimentale.');
   const plan = parts.map(p => ({ title: p.title, points: items.filter(i => i.part === p.id).map(i => i.label) }));
   const voc = [m.reliefKind !== 'faible' && 'versant', flatUrban && 'discontinuite', mont && 'fond', hub && 'centralite', (urban > .05) && 'tissu', m.sea && 'interface', s.estran > .01 && 'estran', m.cutBy.length && 'coupure', corridor >= 3 && 'corridor', m.nuclei >= 5 && 'semis', (rural || disp) && 'finage', s.foret > .15 && 'lisiere', 'emprise'].filter(Boolean).map(k => VOCAB[k as string]).slice(0, 8);

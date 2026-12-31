@@ -1,8 +1,8 @@
 /** Calage par les noms de communes : seules des correspondances géométriquement cohérentes sont retenues. */
 import type { Georef, Pt } from '../core/types';
-export type Commune = { name: string; code: string; lon: number; lat: number; pop: number; key: string };
+export type Commune = { name: string; code: string; lon: number; lat: number; pop: number; key: string; old?: boolean };
 export const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/Œ/g, 'OE').replace(/\bSTE\b/g, 'SAINTE').replace(/\bST\b/g, 'SAINT').replace(/[^A-Z]+/g, '');
-export function parseCommunes(raw: [string, string, number, number, number][]): Commune[] { return raw.map(([name, code, lon, lat, pop]) => ({ name, code, lon, lat, pop, key: norm(name) })); }
+export function parseCommunes(raw: [string, string, number, number, number, number?][]): Commune[] { return raw.map(([name, code, lon, lat, pop, old]) => ({ name, code, lon, lat, pop, key: norm(name), old: !!old })); }
 export const merc = (lon: number, lat: number): Pt => [lon * 111319.49, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * 6378137];
 export function lev(a: string, b: string, max: number): number { if (Math.abs(a.length - b.length) > max) return max + 1; let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const c = [i]; let m = i; for (let j = 1; j <= b.length; j++) { c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + +(a[i - 1] !== b[j - 1])); m = Math.min(m, c[j]); } if (m > max) return max + 1; p = c; } return p[b.length]; }
 export interface Named { text: string; x: number; y: number; conf: number; h: number }
@@ -16,11 +16,20 @@ export function candidates(ws: Named[], all: Commune[], near?: Commune | null): 
     if (cs.length && cs.length < 14) out.push({ w, cs }); }
   return out;
 }
+const flat = (a: Commune, b: Commune) => Math.hypot((a.lon - b.lon) * 111.3 * Math.cos(a.lat * Math.PI / 180), (a.lat - b.lat) * 111.2);
+/** Identifie le territoire sans calage : plusieurs noms lus désignent des communes voisines, disposées sur l'image comme sur le terrain. */
+export function identify(ws: Named[], all: Commune[]): { c: Commune; found: { w: Named; c: Commune }[] } | null {
+  const cand = candidates(ws.filter(w => w.conf > .55), all), T = cand.flatMap(({ w, cs }) => cs.map(c => ({ w, c, v: (norm(w.text) === c.key ? 1 : .55) * Math.min(1.3, c.key.length / 8) / Math.sqrt(cs.length) }))); let best: { s: number; L: typeof T; c: Commune } | null = null;
+  for (const a of T) { const by = new Map<Named, typeof T[0]>(), keys = new Set<string>([a.c.key]); for (const b of T) { if (b.w === a.w || keys.has(b.c.key)) continue; const d = flat(a.c, b.c); if (d > 16 || d < .5) continue; const dx = b.w.x - a.w.x, dy = a.w.y - b.w.y, X = (b.c.lon - a.c.lon) * Math.cos(a.c.lat * Math.PI / 180), Y = b.c.lat - a.c.lat; if ((dx * X + dy * Y) / (Math.hypot(dx, dy) * Math.hypot(X, Y) || 1) < .6) continue; keys.add(b.c.key); by.set(b.w, b); } const L = [a, ...by.values()], s = L.reduce((t, o) => t + o.v, 0); if (L.length > 1 && (!best || s > best.s)) best = { s, L, c: a.c }; }
+  if (!best || best.s < 1.15) { // un seul nom, mais long, unique en France et écrit en grand : indice suffisant pour nommer, jamais pour caler
+    const top = ws.slice().sort((a, b) => b.h - a.h).slice(0, 8), u = T.find(t => top.includes(t.w) && t.w.conf > .72 && t.c.key.length >= 12 && norm(t.w.text) === t.c.key && cand.find(x => x.w === t.w)!.cs.length === 1); if (u) return { c: u.c, found: [{ w: u.w, c: u.c }] }; }
+  return best && best.s >= (best.L.length > 2 ? 1.15 : 1.3) ? { c: best.L.slice().sort((a, b) => b.c.pop - a.c.pop)[0].c, found: best.L.map(({ w, c }) => ({ w, c })) } : null;
+}
 /** Recherche exhaustive par paires puis moindres carrés. Nord en haut supposé à ±8° et vérifié par les données. */
-export function georeference(ws: Named[], all: Commune[], W: number, H: number, near?: Commune | null): { geo: Georef; matches: Match[] } | null {
+export function georeference(ws: Named[], all: Commune[], W: number, H: number, near?: Commune | null, tolK = .045): { geo: Georef; matches: Match[] } | null {
   const cand = candidates(ws, all, near).slice(0, 60), D = Math.max(W, H); type S = { a: number; b: number; tx: number; ty: number }; let best: { s: S; m: Match[]; score: number } | null = null;
   const app = (s: S, q: Pt): Pt => [s.a * q[0] + s.b * q[1] + s.tx, s.b * q[0] - s.a * q[1] + s.ty]; // y image vers le bas
-  const tol = D * .045, test = (s: S) => { const m: Match[] = [], used = new Set<string>(); for (const { w, cs } of cand) { let e = tol, z: Commune | null = null; for (const c of cs) { const p = app(s, merc(c.lon, c.lat)), d = Math.hypot(p[0] - w.x, p[1] - w.y); if (d < e && !used.has(c.code)) { e = d; z = c; } } if (z) { used.add(z.code); m.push({ word: w, c: z, err: e }); } } return m; };
+  const tol = D * tolK, test = (s: S) => { const m: Match[] = [], used = new Set<string>(); for (const { w, cs } of cand) { let e = tol, z: Commune | null = null; for (const c of cs) { const p = app(s, merc(c.lon, c.lat)), d = Math.hypot(p[0] - w.x, p[1] - w.y); if (d < e && !used.has(c.code)) { e = d; z = c; } } if (z) { used.add(z.code); m.push({ word: w, c: z, err: e }); } } return m; };
   for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) { const A = cand[i].w, B = cand[j].w, dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy); if (d < D * .12) continue; for (const ca of cand[i].cs) for (const cb of cand[j].cs) { if (ca.code === cb.code) continue; if (Math.abs(ca.lat - cb.lat) > .7 || Math.abs(ca.lon - cb.lon) > 1) continue; const p = merc(ca.lon, ca.lat), q = merc(cb.lon, cb.lat), X = q[0] - p[0], Y = q[1] - p[1], G = X * X + Y * Y; if (G < 4e5) continue;
     const a = (dx * X - dy * Y) / G, b = (dx * Y + dy * X) / G, sc = Math.hypot(a, b), res = Math.cos(ca.lat * Math.PI / 180) / sc; if (res < 1 || res > 45 || a <= 0 || Math.abs(b / a) > .14) continue;
     const s: S = { a, b, tx: A.x - a * p[0] - b * p[1], ty: A.y - b * p[0] + a * p[1] }, m = test(s); const sco = m.reduce((t, o) => t + 1 - o.err / tol * .6 + (o.c.key.length > 8 ? .25 : 0), 0); if (m.length >= 3 && (!best || sco > best.score)) best = { s, m, score: sco }; } }
@@ -31,7 +40,9 @@ export function georeference(ws: Named[], all: Commune[], W: number, H: number, 
   const distinct = new Set(m.map(o => o.c.key)).size; if (distinct < 3 || (distinct === 3 && rms > D * .03)) return null;
   // vraisemblance : une correspondance fortuite laisse beaucoup de communes « lues » hors calage
   const xs = m.map(o => o.word.x), ys = m.map(o => o.word.y); if (Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys) < D * .3) return null;
-  return { geo: { ...s, mPerPx: Math.cos(lat * Math.PI / 180) / Math.hypot(s.a, s.b), rotDeg: +(Math.atan2(s.b, s.a) * 180 / Math.PI).toFixed(1), rmsPx: +rms.toFixed(1), n: m.length, source: 'communes' }, matches: m };
+  // erreur-type de l'échelle : dispersion des écritures autour du chef-lieu, rapportée à l'étendue du semis
+  const gx = xs.reduce((a, v) => a + v, 0) / m.length, gy = ys.reduce((a, v) => a + v, 0) / m.length, spread = Math.sqrt(m.reduce((q, o) => q + (o.word.x - gx) ** 2 + (o.word.y - gy) ** 2, 0)), err = Math.max(rms, D * .02) * Math.sqrt(m.length / Math.max(1, 2 * m.length - 3)) / spread;
+  return { geo: { ...s, mPerPx: Math.cos(lat * Math.PI / 180) / Math.hypot(s.a, s.b), rotDeg: +(Math.atan2(s.b, s.a) * 180 / Math.PI).toFixed(1), rmsPx: +rms.toFixed(1), n: m.length, err: +err.toFixed(3), source: 'communes' }, matches: m };
 }
 function fit(m: Match[]): { a: number; b: number; tx: number; ty: number } | null {
   const P = m.map(o => merc(o.c.lon, o.c.lat)), n = m.length, mx = P.reduce((s, p) => s + p[0], 0) / n, my = P.reduce((s, p) => s + p[1], 0) / n, ux = m.reduce((s, o) => s + o.word.x, 0) / n, uy = m.reduce((s, o) => s + o.word.y, 0) / n; let g = 0, a = 0; for (let i = 0; i < n; i++) { const X = P[i][0] - mx, Y = P[i][1] - my, u = m[i].word.x - ux, v = m[i].word.y - uy; g += X * X + Y * Y; a += u * X - v * Y; } if (!g) return null; a /= g; const b = 0; return a > 0 ? { a, b, tx: ux - a * mx, ty: uy + a * my } : null;

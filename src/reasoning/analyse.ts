@@ -55,7 +55,10 @@ export function analyse(g: Grid, mode: Mode, doc: DocType, hints: Hints = {}): A
     const wide = inner > D * .045, isSea = c.border > D * .22 && wide && (est > .002 || !!hints.seaWord || dd > n * .1) || (est > .01 && c.border > D * .12);
     if (isSea) { sea = true; seaIds.add(c.id); } else if (wide && c.border < D * .1 && solid > 3) lake = true;
   }
-  if (sea) for (const c of cc.C) if (seaIds.has(c.id)) for (const i of c.px) S[i] = Z.mer;
+  if (sea) { // une lagune ou un bras séparés de la mer par le seul estran appartiennent au domaine maritime
+    const salt = new Uint8Array(n); for (const c of cc.C) if (seaIds.has(c.id) || c.lab === Z.estran) for (const i of c.px) salt[i] = 1; const ds = distTo(salt, w, h);
+    for (const c of cc.C) if (c.lab === Z.eau && !seaIds.has(c.id)) { let t = 0; for (const i of c.px) if (ds[i] < 2.5) t++; if (t > D * .04) seaIds.add(c.id); }
+    for (const c of cc.C) if (seaIds.has(c.id)) for (const i of c.px) S[i] = Z.mer; }
   // 4. Croisement relief × occupation du sol, uniquement si le relief différencie réellement l'espace
   const fs = cond(forest, i => !!steep[i]), T = S.slice();
   if (kind !== 'faible' && fs > .12 && fs < .93) for (let i = 0; i < n; i++) if (S[i] === Z.foret && steep[i]) T[i] = Z.foretPente;
@@ -85,8 +88,8 @@ export function analyse(g: Grid, mode: Mode, doc: DocType, hints: Hints = {}): A
   addL('voie_ferree', ra, det ? 9 : 4, 'Trait noir continu à barbules des voies ferrées'); addL('cours_eau', riv, det ? 18 : 6, 'Trait bleu du réseau hydrographique');
   // 7. Pôles : noyaux bâtis hiérarchisés par leur emprise mesurée
   const cu = components(urb, w, h), nuclei = cu.C.filter(c => c.lab === 1).sort((a, b) => b.px.length - a.px.length); const tot = nuclei.reduce((s, c) => s + c.px.length, 0) || 1;
-  const center = (c: Comp): Pt => { let b = c.px[0], v = -1; const bb = blur(Float32Array.from(urb, (u, i) => u && cu.id[i] === c.id ? .2 + bat[i] : 0), w, h, D / 45); for (const i of c.px) if (bb[i] > v) { v = bb[i]; b = i; } return [(b % w + .5) * k, (Math.floor(b / w) + .5) * k]; };
-  const poles = nuclei.slice(0, det ? 14 : 7).filter(c => c.px.length > n * .0012).map(c => ({ c, p: center(c) })); const mainPole = poles[0]?.p ?? null;
+  const center = (c: Comp): Pt => { let b = c.px[0], v = -1; const bb = blur(Float32Array.from(urb, (u, i) => u && cu.id[i] === c.id ? .2 + bat[i] : 0), w, h, D / 45); for (const i of c.px) { const x = i % w, y = (i - x) / w, e = Math.min(x, y, w - 1 - x, h - 1 - y) / D, q = bb[i] * (e < .025 ? .02 : 1); if (q > v) { v = q; b = i; } } return [(b % w + .5) * k, (Math.floor(b / w) + .5) * k]; };
+  const poles = nuclei.slice(0, det ? 14 : 7).filter(c => c.px.length > n * .0012).map(c => ({ c, p: center(c) })).filter(({ p }) => Math.min(p[0], p[1], w * k - p[0], h * k - p[1]) > D * k * .02); const mainPole = poles[0]?.p ?? null;
   // hameaux et bâti isolé hors tissu urbain
   const ib = new Uint8Array(n); const near5 = distTo(urb, w, h); for (let i = 0; i < n; i++) ib[i] = +(g.line[5][i] > .5 && near5[i] > D / 120); const iso = components(ib, w, h).C.filter(c => c.lab === 1 && c.px.length >= 2).length;
   poles.forEach(({ c, p }, i) => features.push({ id: uid(), cat: i === 0 && c.px.length / tot > .3 ? 'pole_majeur' : c.px.length > n * .006 ? 'pole_secondaire' : 'noyau', kind: 'point', rings: [[p]], conf: +Math.min(.95, conf({ lab: 5, px: c.px }) + .1).toFixed(2), method: 'calcul', status: 'observe', evidence: `Cœur du noyau bâti de rang ${i + 1} : ${pct(c.px.length / tot)} % de l’emprise bâtie visible.`, size: c.px.length / n }));
@@ -99,7 +102,9 @@ export function analyse(g: Grid, mode: Mode, doc: DocType, hints: Hints = {}): A
   // convergence des axes sur le pôle principal : tracés majeurs coupant un anneau autour du pôle
   let axes = 0; if (mainPole) { const R = D * k * .11; for (const l of major) { const d = dense(l); let ins = false, c = 0; d.forEach((p, i) => { const a = dist(p, mainPole) < R; if (i && a !== ins) c++; ins = a; }); axes += c; } }
   // franchissements : route majeure traversant l'eau large
-  let cross = 0; const xp: Pt[] = []; for (const l of [...major, ...ra.lines]) { let on = false; for (const p of dense(l)) { const i = Math.min(h - 1, Math.floor(p[1] / k)) * w + Math.min(w - 1, Math.floor(p[0] / k)); const a = i >= 0 && B[1][i] > .35 && S[i] !== Z.mer; if (a && !on && !xp.some(o => dist(o, p) < D * k / 30)) { cross++; xp.push(p); } on = a; } }
+  let cross = 0; const xp: Pt[] = []; const wet = (x: number, y: number) => { const X = Math.floor(x / k), Y = Math.floor(y / k); return X >= 0 && Y >= 0 && X < w && Y < h && (g.surf[1][Y * w + X] > .4 || S[Y * w + X] === Z.eau) && S[Y * w + X] !== Z.mer; };
+  // un pont a de l'eau de part et d'autre ; une route de quai n'en a que d'un côté
+  for (const l of [...major, ...ra.lines]) { const d = dense(l); let run: number[] = []; const end = () => { if (run.length && run[0] > 0 && run[run.length - 1] < d.length - 1 && run.length < D / 14) { const i = run[run.length >> 1], a = d[Math.max(0, i - 2)], b = d[Math.min(d.length - 1, i + 2)], q = dist(a, b) || 1, nx = -(b[1] - a[1]) / q, ny = (b[0] - a[0]) / q, p = d[i]; const both = [.012, .02].every(o => wet(p[0] + nx * D * k * o, p[1] + ny * D * k * o) && wet(p[0] - nx * D * k * o, p[1] - ny * D * k * o)); if (both && !xp.some(o => dist(o, p) < D * k / 30)) { cross++; xp.push(p); } } run = []; }; d.forEach((p, i) => { if (wet(p[0], p[1])) run.push(i); else end(); }); end(); }
   xp.slice(0, det ? 10 : 5).forEach(p => features.push({ id: uid(), cat: 'franchissement', kind: 'point', rings: [[p]], conf: .6, method: 'calcul', status: 'interprete', evidence: 'Intersection calculée entre un axe de circulation et une surface en eau : pont probable, à vérifier sur la carte.' }));
   // carrefours : nœuds de degré ≥ 3 du réseau majeur
   const nodes = [...mo.nodes, ...ro.nodes].filter(o => o.deg > 2).map(o => o.p);
