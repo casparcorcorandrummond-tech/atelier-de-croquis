@@ -23,3 +23,7 @@ h1,h2,h3{font-family:var(--serif);line-height:1.2;margin:0;text-wrap:balance}.mu
 .ex{font-size:14px;margin:0}.ex .link{margin-right:10px;display:inline}
 
 .mode{padding-top:6px!important;padding-bottom:6px!important}.form{gap:12px}
+
+.work{grid-template-columns:minmax(0,1fr)}.hint button{margin-left:10px;color:var(--ink);padding:2px 9px}
+@media(max-width:900px){.tb .grp{flex-wrap:wrap}.side{min-width:0}}
+@media(max-width:480px){.tb{padding:8px 10px}.tb button{padding:5px 8px;font-size:14px}.tb .grp{border-right:0;padding-right:0}.tb select{font-size:14px}}

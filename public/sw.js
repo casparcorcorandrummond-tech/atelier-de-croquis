@@ -1,10 +1,22 @@
 // Cache local : après une première utilisation, l'outil fonctionne hors connexion.
-const C = 'croquis-v2.0.0', KEEP = /\/(assets|ort|ocr|models|data)\//;
-self.addEventListener('install', () => self.skipWaiting());
+const C = 'croquis-v2.0.1', FIXE = /\/assets\//, VERIF = /\/(ort|ocr|models|data)\//;
+const stock = async (c, q) => { const r = await fetch(q); if (r.ok) await c.put(q, r.clone()); return r; };
+// Page, scripts, styles et polices : chargés avant que ce script ne prenne la main, donc mis en cache à l'installation.
+const prepare = async () => {
+  const c = await caches.open(C), base = new URL('./', self.location.href), voir = new Set(), page = await stock(c, base.href); if (!page.ok) throw Error('page');
+  const suivre = async (txt, de) => { const l = [...txt.matchAll(/(?:assets\/|\.\/|url\(|[\x60\"'])([\w.-]+\.(?:js|css|woff2))/g)].map(m => new URL('assets/' + m[1], base).href).filter(u => !voir.has(u) && !/html2canvas|purify|index\.es|cyrillic|greek|vietnamese/.test(u)); for (const u of l) { if (voir.has(u)) continue; voir.add(u); const r = await stock(c, u).catch(() => null); if (r?.ok && /\.(js|css)$/.test(u)) await suivre(await r.text(), u); } };
+  await suivre(await page.text());
+};
+// Fichiers lourds au nom stable (modèles, moteurs) : revalidés par étiquette, sans nouveau téléchargement s'ils n'ont pas changé.
+const verifie = async q => {
+  const c = await caches.open(C), m = await c.match(q); if (!m) return stock(c, q); const tag = m.headers.get('etag'), h = tag ? { 'If-None-Match': tag } : {};
+  try { const r = await Promise.race([fetch(q.url, { headers: h, cache: 'no-store' }), new Promise((_, ko) => setTimeout(ko, 4000))]); if (r.status === 200) { await c.put(q, r.clone()); return r; } } catch { /* hors connexion */ } return m;
+};
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(prepare().catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  const put = r => { if (r.ok) { const q = r.clone(); caches.open(C).then(c => c.put(e.request, q)); } return r; };
-  if (KEEP.test(u.pathname)) e.respondWith(caches.match(e.request).then(m => m || fetch(e.request).then(put)));
-  else e.respondWith(fetch(e.request).then(put).catch(() => caches.match(e.request).then(m => m || caches.match('./'))));
+  const q = e.request, u = new URL(q.url); if (q.method !== 'GET' || u.origin !== location.origin) return;
+  if (FIXE.test(u.pathname)) e.respondWith(caches.match(q).then(m => m || caches.open(C).then(c => stock(c, q))));
+  else if (VERIF.test(u.pathname)) e.respondWith(verifie(q));
+  else e.respondWith(caches.open(C).then(c => stock(c, q)).catch(() => caches.match(q).then(m => m || (q.mode === 'navigate' ? caches.match('./') : Response.error()))));
 });

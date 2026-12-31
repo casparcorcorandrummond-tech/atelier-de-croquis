@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 const IMG = 'corpus/images/chateau_thierry_plan.jpg';
 async function gen(p: Page, img = IMG) { await p.goto('./'); await p.setInputFiles('.drop input', img); await p.waitForSelector('.drop img'); await p.click('text=Générer mon croquis'); await expect(p.getByTestId('croquis')).toBeVisible({ timeout: 150000 }); }
 const dl = async (p: Page, name: string) => { await p.getByRole('button', { name: 'Télécharger' }).click(); const [d] = await Promise.all([p.waitForEvent('download'), p.locator('.menu > div button', { hasText: name }).click()]); return readFileSync(await d.path()); };
+/** La fiche est du texte compressé : on contrôle son contenu, pas son poids. */
+const pdfText = (b: Buffer) => { let o = '', i = 0; while ((i = b.indexOf('stream\n', i)) >= 0) { i += 7; const e = b.indexOf('endstream', i); if (e < 0) break; try { o += inflateSync(b.subarray(i, e)).toString('latin1'); } catch { /* flux non compressé */ } i = e + 9; } return o; };
 const P = (p: Page) => p.evaluate(() => (globalThis as any).__atelier.project);
 
 test('parcours complet : aucune requête externe, preuves, exports lisibles', async ({ page, baseURL }) => {
@@ -13,7 +16,7 @@ test('parcours complet : aucune requête externe, preuves, exports lisibles', as
   expect(q.features.some((f: any) => f.cat === 'glacier')).toBeFalsy();
   const svg = (await dl(page, 'SVG modifiable')).toString(); expect(svg).toContain('<svg'); expect(svg).toContain('Légende'); expect(svg).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
   const png = await dl(page, 'Image PNG'); expect(png.subarray(1, 4).toString()).toBe('PNG'); expect(png.readUInt32BE(16)).toBeGreaterThan(3000);
-  for (const n of ['PDF A4 paysage', 'Fiche de révision', 'Modèle à recopier']) { const f = await dl(page, n); expect(f.subarray(0, 4).toString(), n).toBe('%PDF'); expect(f.length, n).toBeGreaterThan(8000); }
+  for (const n of ['PDF A4 paysage', 'Fiche de révision', 'Modèle à recopier']) { const f = await dl(page, n); expect(f.subarray(0, 4).toString(), n).toBe('%PDF'); if (n === 'Fiche de révision') { const t = pdfText(f); for (const w of ['Plan', 'Vocabulaire', 'Observations', q.interp.parts[0].title.replace(/’/g, "'").split(' ').pop()]) expect(t, n).toContain(w); } else expect(f.length, n).toBeGreaterThan(100000); }
   const js = JSON.parse((await dl(page, 'Fichier de projet')).toString()); expect(js).toBeTruthy(); expect(ext).toEqual([]); expect(body).toEqual([]); expect(errs).toEqual([]);
 });
 test('édition, annulation, sauvegarde locale et réouverture', async ({ page }) => {
@@ -29,3 +32,12 @@ test('échecs annoncés sans croquis inventé', async ({ page }) => {
   const blank = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 900; const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 900); return c.toDataURL().split(',')[1]; }); await up('blanc.png', 'image/png', Buffer.from(blank, 'base64')); await page.waitForSelector('.drop img'); await page.click('text=Générer mon croquis'); await expect(page.getByRole('alert')).toContainText('Aucun croquis', { timeout: 120000 });
 });
 test('hors connexion après la première utilisation', async ({ page, context }) => { await gen(page); await page.reload(); await page.waitForTimeout(800); await gen(page); await page.waitForTimeout(500); await context.setOffline(true); await gen(page); await context.setOffline(false); });
+
+const piege = (f: (p: any) => void) => { const M = '"><img src=x onerror="window.__xss=1"><script>window.__xss=1</script>'; const p: any = { v: 2, W: 800, H: 600, doc: 'topo25', docConf: 1, mode: 'concours', place: M, subject: M, features: [{ id: 'a', cat: 'foret', kind: 'zone', rings: [[[0, 0], [400, 0], [400, 300]]], item: 'i1', conf: 1, method: 'segmentation', status: 'observe', evidence: M }, { id: 'b', cat: 'toponyme', kind: 'label', rings: [[[200, 200]]], conf: 1, method: 'ocr', status: 'observe', evidence: M, name: M, style: 'lieu' }], interp: { title: M, problematique: M, situation: M, parts: [{ id: 'p', title: M }], items: [{ id: 'i1', part: 'p', label: M, fig: 'foret', why: M }], observations: [{ id: 'o', text: M, conf: 1, status: 'observe', refs: [] }], uncertainties: [M], plan: [], vocabulary: [{ term: M, def: M }], questions: [{ q: M, a: M }], errors: [M] }, geo: null, scaleM: { mPerPx: 5, source: M }, north: { deg: 0, source: M }, source: M, author: M, style: 'net', created: '' }; f(p); return p; };
+test('fichier de projet piégé : texte échappé, identifiants et couleurs refusés', async ({ page }) => {
+  await page.goto('./'); const image = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 80; c.height = 60; return c.toDataURL('image/jpeg'); }); const ouvrir = (p: any) => page.setInputFiles('input[accept*=json]', { name: 'p.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'atelier-croquis', project: p, image })) });
+  for (const f of [(p: any) => p.features[0].id = 'a"><script>1</script>', (p: any) => p.interp.items[0].color = '#fff" onload="window.__xss=1', (p: any) => p.interp.title = { a: 1 }, (p: any) => p.features[0].evidence = { a: 1 }, (p: any) => p.scaleM.source = ['x']]) { await page.reload(); await ouvrir(piege(f)); await expect(page.getByRole('alert')).toContainText('pas un projet valide'); await expect(page.getByTestId('croquis')).toHaveCount(0); }
+  await ouvrir(piege(() => {})); await expect(page.getByTestId('croquis')).toBeVisible(); const propre = async () => { expect(await page.locator('#root script, #root img, #root [onerror], #root [onload]').count()).toBe(0); expect(await page.evaluate(() => (globalThis as any).__xss)).toBeUndefined(); };
+  for (const t of ['Légende', 'Vérifier', 'Étude', 'Habillage']) { await page.getByRole('tab', { name: t }).click(); await propre(); }
+  const svg = (await dl(page, 'SVG modifiable')).toString(); expect(svg).toContain('&lt;script&gt;'); expect(svg).not.toMatch(/<(script|img)/); const mal = await page.evaluate(s => { const d = new DOMParser().parseFromString(s, 'image/svg+xml'); return d.querySelectorAll('script,img,parsererror,[onerror],[onload]').length; }, svg); expect(mal).toBe(0);
+});
