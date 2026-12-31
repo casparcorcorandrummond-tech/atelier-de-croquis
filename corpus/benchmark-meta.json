@@ -1,0 +1,149 @@
+{
+ "grenoble": {
+  "nom": "Grenoble",
+  "type": "metropole_alpine",
+  "lon": 5.735,
+  "lat": 45.19,
+  "mPerPx": 4.309568835224717
+ },
+ "aiguillon": {
+  "nom": "L'Aiguillon-la-Presqu'île",
+  "type": "littoral",
+  "lon": -1.33,
+  "lat": 46.325,
+  "mPerPx": 4.222790480598553
+ },
+ "lyon": {
+  "nom": "Lyon",
+  "type": "metropole",
+  "lon": 4.835,
+  "lat": 45.745,
+  "mPerPx": 4.267344553828847
+ },
+ "montbeliard": {
+  "nom": "Montbéliard",
+  "type": "ville_moyenne_industrielle",
+  "lon": 6.8,
+  "lat": 47.51,
+  "mPerPx": 4.13042169329618
+ },
+ "chateauroux": {
+  "nom": "Châteauroux",
+  "type": "ville_moyenne",
+  "lon": 1.69,
+  "lat": 46.81,
+  "mPerPx": 4.185201655207028
+ },
+ "beauce_voves": {
+  "nom": "Voves (Beauce)",
+  "type": "rural_agricole",
+  "lon": 1.625,
+  "lat": 48.27,
+  "mPerPx": 4.070248533100114
+ },
+ "saint_emilion": {
+  "nom": "Saint-Émilion",
+  "type": "vignoble",
+  "lon": -0.155,
+  "lat": 44.895,
+  "mPerPx": 4.331848035258144
+ },
+ "briancon": {
+  "nom": "Briançon",
+  "type": "montagne",
+  "lon": 6.64,
+  "lat": 44.9,
+  "mPerPx": 4.331471376710868
+ },
+ "fos": {
+  "nom": "Fos-sur-Mer",
+  "type": "industrialo_portuaire",
+  "lon": 4.93,
+  "lat": 43.425,
+  "mPerPx": 4.44114301458521
+ },
+ "melun_senart": {
+  "nom": "Melun-Sénart",
+  "type": "periurbain",
+  "lon": 2.57,
+  "lat": 48.6,
+  "mPerPx": 4.043897100197613
+ },
+ "chateau_thierry": {
+  "nom": "Château-Thierry (vallée de la Marne)",
+  "type": "vallee",
+  "lon": 3.405,
+  "lat": 49.045,
+  "mPerPx": 4.008150338584406
+ },
+ "gerardmer": {
+  "nom": "Gérardmer",
+  "type": "foret_montagne",
+  "lon": 6.88,
+  "lat": 48.07,
+  "mPerPx": 4.086153441320205
+ },
+ "saint_malo": {
+  "nom": "Saint-Malo",
+  "type": "littoral_touristique",
+  "lon": -2.01,
+  "lat": 48.64,
+  "mPerPx": 4.040693854069407
+ },
+ "boulogne": {
+  "nom": "Boulogne-sur-Mer",
+  "type": "port",
+  "lon": 1.615,
+  "lat": 50.725,
+  "mPerPx": 3.871035039169833
+ },
+ "chamonix": {
+  "nom": "Chamonix",
+  "type": "haute_montagne",
+  "lon": 6.87,
+  "lat": 45.92,
+  "mPerPx": 4.253947371746942
+ },
+ "annecy": {
+  "nom": "Annecy",
+  "type": "montagne_lac",
+  "lon": 6.13,
+  "lat": 45.9,
+  "mPerPx": 4.25548048915284
+ },
+ "la_baule": {
+  "nom": "La Baule",
+  "type": "littoral_touristique",
+  "lon": -2.39,
+  "lat": 47.285,
+  "mPerPx": 4.14809716697438
+ },
+ "cognac": {
+  "nom": "Cognac",
+  "type": "vignoble",
+  "lon": -0.33,
+  "lat": 45.695,
+  "mPerPx": 4.271165013620401
+ },
+ "saint_brieuc": {
+  "nom": "Saint-Brieuc",
+  "type": "littoral",
+  "lon": -2.765,
+  "lat": 48.515,
+  "mPerPx": 4.050697452119675
+ },
+ "troyes": {
+  "nom": "Troyes",
+  "type": "ville_moyenne",
+  "lon": 4.075,
+  "lat": 48.3,
+  "mPerPx": 4.067858514580908
+ },
+ "millau": {
+  "nom": "Millau",
+  "type": "plateau_vallee",
+  "lon": 3.08,
+  "lat": 44.1,
+  "mPerPx": 4.391315210530737
+ }
+}
