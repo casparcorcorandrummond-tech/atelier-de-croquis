@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { gunzi
 if (process.env.SEUILS) Object.assign((await import('../src/reasoning/analyse')).SEUIL, JSON.parse(process.env.SEUILS));
 const [, , dir, out, mode, subject, ...ids] = process.argv; mkdirSync(out, { recursive: true });
 const { tempsTrace } = await import('../src/reasoning/synthese'), { calageExact } = await import('../src/recognition/georef'); const { build } = await import('../src/core/pipeline'), { renderSheet } = await import('../src/render/render');
-const ctr = process.env.CENTRE?.split(',').map(Number); // centre exact d'un exemple intégré
+const ctr = (process.env.CENTRE || undefined)?.split(',').map(Number); // centre exact d'un exemple intégré
 for (const id of ids) { const r = JSON.parse(gunzipSync(readFileSync(`${dir}/${id}.json.gz`)).toString()), d = (s: string) => Float32Array.from(Buffer.from(s, 'base64'), v => v / 255); r.grid.surf = r.grid.surf.map(d); r.grid.line = r.grid.line.map(d);
   const t = Date.now(), { project: P } = await build(r, { mode: mode as any, place: process.env.LIEU || '', subject, ...(ctr ? { geo: calageExact(ctr[0], ctr[1], 9783.93962, r.W, r.H), source: 'IGN, Plan IGN v2, extrait diffusé par la Géoplateforme, Licence Ouverte 2.0' } : {}) }), V = P.features.filter(f => !f.hidden && f.kind !== 'label'), its = P.interp.items.filter(i => !i.hidden).length;
   writeFileSync(`${out}/${id}.json`, JSON.stringify({ project: P })); writeFileSync(`${out}/${id}.svg`, renderSheet(P).svg);

@@ -22,6 +22,8 @@ export interface Feature {
   hidden?: boolean;
   rang?: 1 | 2;                // synthèse : 1 essentiel, 2 contexte
   rot?: number;
+  ep?: number;                 // épaisseur d'une ligne, en pixels de l'image (largeur mesurée d'un cours d'eau)
+  note?: string;               // annotation de l'étudiant
   style?: 'commune' | 'lieu' | 'eau' | 'relief';
 }
 

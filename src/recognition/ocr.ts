@@ -1,8 +1,9 @@
 /** Lecture des toponymes : le réseau localise les écritures, Tesseract (WASM local) les lit bloc par bloc. */
 import { createWorker, PSM, type Worker } from 'tesseract.js';
-import type { Grid } from '../core/types';
+import type { Grid, Pt } from '../core/types';
+import { dist, fair, resample } from '../core/geom';
 import { blur, components } from './raster';
-export interface Word { text: string; conf: number; x: number; y: number; w: number; h: number; blue: boolean; caps: boolean; num: boolean; part?: boolean }
+export interface Word { text: string; conf: number; x: number; y: number; w: number; h: number; blue: boolean; caps: boolean; num: boolean; part?: boolean; fil?: boolean }
 let wk: Promise<Worker> | null = null;
 export function ocrWorker(base: string) { if (!wk) { wk = createWorker('fra', 1, { workerPath: base + 'ocr/worker.min.js', corePath: base + 'ocr', langPath: base + 'ocr', gzip: true, workerBlobURL: false, cacheMethod: 'none' }); wk.catch(() => { wk = null; }); } return wk; }
 export interface Box { x: number; y: number; w: number; h: number; a?: number }
@@ -48,4 +49,26 @@ export function joinLines(ws: Word[]): Word[] {
   const join = (a: Word, b: Word): Word => { const x0 = Math.min(a.x - a.w / 2, b.x - b.w / 2), x1 = Math.max(a.x + a.w / 2, b.x + b.w / 2), y0 = Math.min(a.y - a.h / 2, b.y - b.h / 2), y1 = Math.max(a.y + a.h / 2, b.y + b.h / 2); return { text: a.text.replace(/\s+$/, '') + (/[-–]\s*$/.test(a.text) ? '' : ' ') + b.text, conf: Math.min(a.conf, b.conf), x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: Math.max(a.h, b.h), blue: a.blue, caps: a.caps && b.caps, num: false }; };
   for (const a of ws) { const b = next(a); if (!b) continue; a.part = b.part = true; const j = join(a, b); add.push(j); const c = next(b); if (c) { c.part = true; add.push(join(j, c)); } }
   return [...add, ...ws];
+}
+
+/** Noms écrits le long de l'eau : la rivière est « déroulée » en une bande droite, où son nom devient horizontal, puis lue.
+ *  Seule l'encre bleue foncée est gardée : routes, limites et bâti disparaissent de la bande. */
+export async function readAlong(img: HTMLCanvasElement | OffscreenCanvas, lines: { l: Pt[]; larg: number }[], base: string, stop?: () => boolean): Promise<Word[]> {
+  if (!lines.length) return []; const W = await ocrWorker(base); await W.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE, preserve_interword_spaces: '1' });
+  const w = img.width, h = img.height, src = (img.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D).getImageData(0, 0, w, h).data, out: Word[] = [], Z = 4; let essais = 0;
+  const encre = (x: number, y: number) => { // interpolation bilinéaire de l'encre : 1 = bleu foncé, 0 = tout le reste
+    const X = Math.floor(x), Y = Math.floor(y); if (X < 0 || Y < 0 || X >= w - 1 || Y >= h - 1) return 0; const e = (i: number) => { const r = src[i], b = src[i + 2]; return b - r < 38 || src[i + 1] < r + 12 ? 0 : Math.max(0, Math.min(1, (162 - r) / 38)); }, i = (Y * w + X) * 4, a = x - X, b = y - Y; return (e(i) * (1 - a) + e(i + 4) * a) * (1 - b) + (e(i + w * 4) * (1 - a) + e(i + w * 4 + 4) * a) * b; };
+  for (const { l, larg } of lines) { const p = resample(fair(resample(l, 4), 5, 12), 1), n = p.length, hh = Math.round(larg / 2 + 13); if (n < 60) continue;
+    const at = (k: number, o: number) => { const j = Math.min(n - 2, Math.max(0, Math.floor(k))), A = p[Math.max(0, j - 6)], B = p[Math.min(n - 1, j + 7)], d = dist(A, B) || 1, u = (B[0] - A[0]) / d, v = (B[1] - A[1]) / d; return encre(p[j][0] + (p[j + 1][0] - p[j][0]) * (k - j) - v * o, p[j][1] + (p[j + 1][1] - p[j][1]) * (k - j) + u * o); };
+    // colonnes hautes : des lettres ; les tirets du sens d'écoulement sont bas et ne comptent pas
+    // un nom peut être décalé vers une rive : la bande est lue en trois couloirs si le lit est large
+    for (const co of hh > 15 ? [0, -hh * .55, hh * .55] : [0]) { const o0 = Math.round(co - 10), o1 = Math.round(co + 10);
+    const haut = new Uint8Array(n), ord = new Float32Array(n); for (let k = 0; k < n; k++) { let a = 99, b = -99, m = 0, c = 0; for (let o = o0; o < o1; o++) { const e = at(k, o); if (e > .25) { a = Math.min(a, o); b = Math.max(b, o); } m += e * o; c += e; } haut[k] = +(b - a >= 4 && b - a < 22); ord[k] = c > .5 ? m / c : 0; }
+    const Z0: [number, number][] = []; let d = -1; for (let k = 0; k <= n; k++) { let c = 0; for (let j = -10; j <= 10; j++) c += haut[k + j] || 0; const ok = k < n && c >= 6; if (ok && d < 0) d = k; if (!ok && d >= 0) { const z = Z0[Z0.length - 1]; if (z && d - z[1] < 8) z[1] = k; else Z0.push([d, k]); d = -1; } }
+    for (const [a, b] of Z0) { if (b - a < 16 || b - a > 170 || essais > 90) continue; if (stop?.()) return out; const s0 = Math.max(0, a - 6), s1 = Math.min(n - 1, b + 6), ys = [...ord.slice(a, b)].filter(v => v).sort((x, y) => x - y), mid = ys[ys.length >> 1] || 0, A = p[s0], B = p[s1], vert = Math.abs(B[0] - A[0]) < Math.abs(B[1] - A[1]) * .35;
+      for (const inv of vert ? [false, true] : [B[0] < A[0]]) { const C = document.createElement('canvas'), r = 13; C.width = (s1 - s0) * Z + 40; C.height = r * 2 * Z + 20; const cx = C.getContext('2d')!, D = cx.createImageData(C.width, C.height); D.data.fill(255);
+        for (let i = 0; i < (s1 - s0) * Z; i++) for (let t = 0; t < r * 2 * Z; t++) { const o = t / Z - r, e = inv ? at(s1 - i / Z, mid - o) : at(s0 + i / Z, mid + o), z = ((t + 10) * C.width + i + 20) * 4; D.data[z] = D.data[z + 1] = D.data[z + 2] = 255 * (1 - e); }
+        cx.putImageData(D, 0, 0); essais++; const R = await W.recognize(C, {}, { blocks: true, text: true }), text = R.data.text.replace(/[^\p{L}'’ -]/gu, ' ').replace(/\s+/g, ' ').trim(), m = p[(a + b) >> 1]; if (text.replace(/[^\p{L}]/gu, '').length < 3) continue;
+        out.push({ text, conf: R.data.confidence / 100, x: m[0], y: m[1], w: b - a, h: 12, blue: true, caps: false, num: false, fil: true }); } } } }
+  return out;
 }
