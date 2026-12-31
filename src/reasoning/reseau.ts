@@ -62,7 +62,7 @@ export function itineraires(t: Trame, S: number[], noyau: number | null, R: Regl
 export function nettoyer(t: Trame, T: Trace[], sigma = 3.2, ecart = .008, troncs: Pt[][] = []): Trace[] {
   const { c, D, W, H } = t, fait: Pt[][] = [...troncs];
   return T.map(x => { let l = fair(resample(x.l, c * 1.5), sigma, D * ecart);
-    const cadre = (a: Pt[]) => { const p = a[0], e = auBord(t, p); if (e > c * 7) return a; const o = a[Math.min(a.length - 1, 6)], q = dist(p, o) || 1, u = (p[0] - o[0]) / q, v = (p[1] - o[1]) / q, k = Math.min(u < 0 ? p[0] / -u : u > 0 ? (W - p[0]) / u : 1e9, v < 0 ? p[1] / -v : v > 0 ? (H - p[1]) / v : 1e9); if (k < c * 14) return [[p[0] + u * k, p[1] + v * k] as Pt, ...a]; const m = [p[0], W - p[0], p[1], H - p[1]], z = m.indexOf(Math.min(...m)); return [[z === 0 ? 0 : z === 1 ? W : p[0], z === 2 ? 0 : z === 3 ? H : p[1]] as Pt, ...a]; };
+    const cadre = (a: Pt[]) => { const p = a[0], e = auBord(t, p); if (e > c * 7) return a; let k0 = 0; while (k0 < a.length - 12 && k0 < 30 && auBord(t, a[k0]) < c * 7) k0++; if (auBord(t, a[k0]) < c * 14) { a = a.slice(k0); return versBord(a); } return versBord(a); }, versBord = (a: Pt[]): Pt[] => { const p = a[0], o = a[Math.min(a.length - 1, 6)], q = dist(p, o) || 1, u = (p[0] - o[0]) / q, v = (p[1] - o[1]) / q, k = Math.min(u < 0 ? p[0] / -u : u > 0 ? (W - p[0]) / u : 1e9, v < 0 ? p[1] / -v : v > 0 ? (H - p[1]) / v : 1e9); if (k < c * 14) return [[p[0] + u * k, p[1] + v * k] as Pt, ...a]; const m = [p[0], W - p[0], p[1], H - p[1]], z = m.indexOf(Math.min(...m)); return [[z === 0 ? 0 : z === 1 ? W : p[0], z === 2 ? 0 : z === 3 ? H : p[1]] as Pt, ...a]; };
     const joint = (a: Pt[]) => { let b: Pt | null = null, m = c * 6; if (auBord(t, a[0]) < c * 2) return a; for (const f of fait) for (const q of resample(f, c * .5)) { const d = dist(q, a[0]); if (d < m) { m = d; b = q; } } return b ? [b, ...a.slice(dist(a[0], b) < c ? 1 : 0)] : a; };
     const bouts = (g: (a: Pt[]) => Pt[]) => { l = g(g(l).reverse()).reverse(); }; bouts(cadre); bouts(joint); l = chaikin(rdp(l, D * .002), 2); fait.push(l); return { ...x, l }; });
 }
@@ -87,7 +87,7 @@ export function eaux(t: Trame): Eaux {
   for (const k of components(Uint8Array.from(large, v => +(v > .6)), w, h).C) { if (!k.lab || k.px.length < n * .004) continue; const m = new Uint8Array(n); for (const i of k.px) m[i] = 1; const d = distTo(m, w, h), px: number[] = []; let a = 0, ray = 0; for (let i = 0; i < n; i++) if (d[i] < sg * 1.6 && (eau[i] || m[i])) { px.push(i); a += eau[i]; ray = Math.max(ray, terre[i]); }
     const plein = a / px.length, dig = px.filter(i => m[i] && t.surf[1][i] < .8).length / px.length, marais = dig > .12; if (!marais || plein > .5) { corps.push({ px, marais, plein: dig }); for (const i of px) dans[i] = 1; } }
   // cours d'eau : hors des étendues ; le milieu du lit coûte moins que les bords
-  const lit = Uint8Array.from(eau, (v, i) => +(v && !dans[i])), rive = distTo(Uint8Array.from(lit, v => +!v), w, h), cout = new Float32Array(n), val = new Float32Array(n); for (let i = 0; i < n; i++) { cout[i] = dans[i] ? 30 : lit[i] ? 1 + 4 / (1 + rive[i]) : 14; val[i] = lit[i] ? rive[i] : 0; }
+  const lit = Uint8Array.from(eau, (v, i) => +(v && !dans[i])), rive = distTo(Uint8Array.from(lit, v => +!v), w, h), cout = new Float32Array(n), val = new Float32Array(n); for (let i = 0; i < n; i++) { cout[i] = dans[i] ? 30 : lit[i] ? 1 + 4 / (1 + rive[i]) : 14; val[i] = lit[i] ? rive[i] * rive[i] : 0; /* au carré : à une confluence, le tracé suit le lit le plus large */ }
   const M = new Uint8Array(n); for (let i = 0; i < n; i++) M[i] = lit[i]; let S = sorties(t, M, 4); if (corps.length) { const b = distTo(dans, w, h), m = Uint8Array.from(lit, (v, i) => +(v && b[i] < 3 && rive[i] >= 2)); for (const k of components(m, w, h).C) if (k.lab && k.px.length > 5) S.push(k.px.reduce((x, i) => rive[i] > rive[x] ? i : x, k.px[0])); }
   S = S.map(s => { let b = s; const x = s % w, y = (s - x) / w; for (let j = -5; j < 6; j++) for (let i = -5; i < 6; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < w && Y < h && rive[Y * w + X] > rive[b]) b = Y * w + X; } return b; }).sort((a, b) => rive[b] - rive[a]).filter((s, i, A) => A.findIndex(z => dist(centre(t, z), centre(t, s)) < D * .02) === i).slice(0, 12);
   const T = itineraires(t, S, null, { cout, sur: lit, valeur: val, n: 4, min: .16, appui: .8, lacune: .06, doublon: .02, libre: true });
@@ -95,9 +95,9 @@ export function eaux(t: Trame): Eaux {
   return { eau, corps, rivieres: T, largeur: rive };
 }
 /** Position d'un point et angle pour écrire un nom le long d'une ligne, sur sa portion la plus droite proche du milieu. */
-export function surLigne(l: Pt[], D: number, long: number): { p: Pt; a: number } {
+export function surLigne(l: Pt[], D: number, long: number, gene: Pt[][] = []): { p: Pt; a: number } {
   const q = resample(l, D * .01), k = Math.max(2, Math.round(long / (D * .01) / 2)); let b = Math.floor(q.length / 2), v = -1e9;
-  for (let i = k; i < q.length - k; i++) { const A = q[i - k], B = q[i + k], e = Math.max(...q.slice(i - k, i + k + 1).map(p => lineDist(p, [A, B]))), s = -e / D * 40 - Math.abs(i / q.length - .5) * .8 - (Math.min(q[i][0], q[i][1]) < D * .08 ? 1 : 0); if (s > v) { v = s; b = i; } }
+  for (let i = k; i < q.length - k; i++) { const A = q[i - k], B = q[i + k], e = Math.max(...q.slice(i - k, i + k + 1).map(p => lineDist(p, [A, B]))), s = -e / D * 40 - Math.abs(i / q.length - .5) * .8 - (Math.min(q[i][0], q[i][1]) < D * .08 ? 1 : 0) - gene.reduce((s, g) => s + [i - k, i, i + k].filter(j => lineDist(q[j], g) < D * .022).length * .5, 0); if (s > v) { v = s; b = i; } }
   const A = q[Math.max(0, b - k)], B = q[Math.min(q.length - 1, b + k)]; let a = Math.atan2(B[1] - A[1], B[0] - A[0]); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI; return { p: q[b], a };
 }
 export { lineLen };

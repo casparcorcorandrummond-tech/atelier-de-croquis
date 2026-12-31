@@ -1,10 +1,9 @@
 /** Enchaînement complet : image -> grille -> toponymes -> calage -> analyse -> interprétation -> projet. */
-import { inPoly } from './geom';
-import { eaux, nettoyer, trame } from '../reasoning/reseau';
+import { eaux, nettoyer, surLigne, trame } from '../reasoning/reseau';
 import { synthese } from '../reasoning/synthese';
 import type { DocType, Feature, Georef, Grid, Mode, Project, Pt } from './types';
 import { analyse, type Analysis } from '../reasoning/analyse';
-import { interpret, de } from '../reasoning/interpret';
+import { interpret, de, laRiv } from '../reasoning/interpret';
 import { RIVERS } from '../reasoning/ontology';
 import { nord, calageFiable, distCote, candidates, findPlace, georeference, identify, norm, parseCommunes, project, situate, type Commune, type Match, type Named } from '../recognition/georef';
 import { readAlong, readWords, textBoxes, type Word } from '../recognition/ocr';
@@ -31,6 +30,8 @@ export async function recognise(cv: HTMLCanvasElement, want: DocType | 'auto', o
   if (signal?.aborted) throw new DOMException('Arrêté', 'AbortError'); return { grid, words, W, H, doc: g.doc, docConf: g.conf, timing };
 }
 const HYD = new Map(RIVERS.map(r => [norm(r), r])); const REL = /^(mont|montagne|massif|plateau|for[êe]t|bois|pic|pointe|aiguille|col|crête|cap|île|presqu'île|puy|ballon|val|vallée|marais|dunes?)\b/i, SEA = /^(baie|anse|golfe|rade|mer|manche|océan|pertuis|estuaire|étang|lac|bassin)\b/i;
+/** Nom écrit le long d'une ligne, sur une portion droite. */
+export function nomLigne(f: Feature, D: number, z = D * .019, gene: Pt[][] = []): Feature { const t = laRiv(f.name!), { p, a } = surLigne(f.rings[0], D, t.length * z * .5, gene), o = -z * .35; return { id: uid(), cat: 'toponyme', kind: 'label', rings: [[[p[0] + Math.sin(a) * o, p[1] - Math.cos(a) * o]]], conf: f.conf, method: f.status === 'manuel' ? 'manuel' : 'ocr', status: f.status === 'manuel' ? 'manuel' : 'observe', evidence: 'Nom écrit le long du cours d’eau.', name: t, style: 'eau', size: 1.35, rot: Math.round(a * 1800 / Math.PI) / 10 }; }
 export interface BuildOpt { mode: Mode; place: string; subject: string; geo?: Georef | null; source?: string; author?: string }
 export async function build(raw: Raw, opt: BuildOpt): Promise<{ project: Project; analysis: Analysis; matches: Match[] }> {
   const syn = opt.mode === 'synthese', o: BuildOpt = syn ? { ...opt, mode: 'concours' } : opt; // la synthèse part du même relevé que le mode Concours
@@ -71,11 +72,12 @@ export async function build(raw: Raw, opt: BuildOpt): Promise<{ project: Project
   const ms = F.filter(f => f.cat === 'mer').sort((a, b) => (b.size || 0) - (a.size || 0))[0]; if (ms) { const { innerPoint } = await import('./geom'); const ip = innerPoint(ms.rings); if (ip.r > D * .03) push(ip.p, seaName || 'Mer', 'eau', 4e6, 0, seaName ? 'observe' : 'interprete', seaName ? 'ocr' : 'segmentation', .8, seaName ? 'Nom lu sur la carte.' : 'Vaste surface bleue ouverte sur le bord de la carte.', true); }
   words.filter(w => w.conf > .85 && !w.num && !w.part && /^[\p{L}][\p{L}'’ -]+\p{L}$/u.test(w.text) && w.text.length > 6 && w.text.length < 34 && (REL.test(w.text) || SEA.test(w.text))).sort((a, b) => b.h - a.h).slice(0, det ? 9 : 4).forEach(w => push([w.x, w.y], w.text, SEA.test(w.text) ? 'eau' : 'relief', 2e5 + w.h, 0, w.conf > .88 ? 'observe' : 'incertain', 'ocr', w.conf, 'Toponyme lu sur la carte : orthographe à contrôler.', true));
   if (syn) { Object.assign(P, synthese(P, A.m, grid, { river, mainName, lieux: names, hydro: hyd.map(x => ({ p: [x.w.x, x.w.y] as Pt, name: HYD.get(x.k)! })) }).project); /* noms utiles à la démonstration : pôles dessinés, eau, mer, un relief */
-    for (const f of P.features) if (f.cat === 'syn_pole2' && !f.hidden && f.name) push(f.rings[0][0], f.name, 'commune', 1e5, 9, f.status, 'referentiel', f.conf, f.evidence);
-    const D8 = P.features.filter(f => !f.hidden && f.kind === 'point' && f.name).map(f => f.name!), rv = P.features.find(f => f.cat === 'syn_riviere' && !f.hidden), garde = L.map((l, i) => D8.includes(l.name) || l.name === river && !!rv || l.style === 'eau' && l.name !== river || l.style === 'relief' && meta[i].conf > .9 && P.features.some(f => !f.hidden && (f.cat === 'syn_relief' || f.cat === 'syn_foret') && inPoly(l.p, f.rings))); let rel = 0;
-    for (let i = L.length - 1; i >= 0; i--) if (!garde[i]) { L.splice(i, 1); meta.splice(i, 1); } for (let i = 0; i < L.length; i++) if (L[i].style === 'relief' && rel++) { L.splice(i, 1); meta.splice(i--, 1); } else if (L[i].name === river && rv) L[i].p = along(rv.rings[0], .3).p; else if (L[i].style === 'commune' && L[i].prio < 1e7) L[i].r += 3; }
+    const garde = new Set(P.features.filter(f => !f.hidden && f.cat === 'syn_pole' && f.name).map(f => f.name!)); for (let i = L.length - 1; i >= 0; i--) if (!garde.has(L[i].name) && !(L[i].style === 'eau' && L[i].name !== river)) { L.splice(i, 1); meta.splice(i, 1); } seen.clear(); L.forEach(l => seen.add(norm(l.name)));
+    // autres communes et villages : des repères écrits, sans figuré au niveau essentiel
+    for (const f of P.features.filter(f => f.name && (f.cat === 'syn_pole2' || f.cat === 'syn_village' && !f.hidden)).slice(0, 5)) push(f.rings[0][0], f.name!, 'lieu', 1e5, 7, f.status, 'referentiel', f.conf, f.evidence);
+    // cours d'eau : le nom est écrit le long du trait ; sans nom lu, rien n'est écrit
+    const D9 = Math.max(W, H), z = D9 * .023, vus = new Set<string>(); for (const f of P.features) if (f.cat === 'syn_riviere' && !f.hidden && f.name && !vus.has(f.name)) { vus.add(f.name); P.features.push(nomLigne(f, D9, z, P.features.filter(x => !x.hidden && x.kind === 'line' && x !== f).flatMap(x => x.rings))); } }
   P.features.push(...placeLabels(P, L, det ? 26 : syn ? 9 : 12).map(({ p, i }): Feature => ({ id: uid(), cat: 'toponyme', kind: 'label', rings: [[p]], conf: +meta[i].conf.toFixed(2), method: meta[i].method, status: meta[i].status, evidence: meta[i].ev, name: L[i].name, style: L[i].style, size: L[i].style === 'commune' && L[i].prio < 1e6 ? .82 : 1 })));
-  if (syn) for (const f of P.features) if (f.cat === 'syn_pole2' && f.name && !P.features.some(l => l.kind === 'label' && l.name === f.name)) { f.hidden = true; f.evidence += ' Masqué : pas de place pour son nom.'; } // un point sans nom n'apprend rien
   if (!P.source) P.source = photo ? 'photographie aérienne ou satellite fournie (à préciser)' : 'carte topographique fournie (à préciser)';
   return { project: P, analysis: A, matches: gr?.matches ?? [] };
 }
