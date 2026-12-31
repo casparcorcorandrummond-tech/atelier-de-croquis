@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 2.2.2
+
+- Moteur ONNX : téléchargement asynchrone du binaire WebAssembly, avec une seconde tentative en cas d’échec. Le moteur ne dépend plus du chargement XMLHttpRequest synchrone dans le Worker.
+- Le stockage hors ligne reste facultatif : un refus ou un quota de cache ne bloque plus le chargement des fichiers en ligne.
+- Correctif de chargement, sans changement des croquis ni des modèles.
+
 ## 2.2.1 (branche de relecture, non publiée)
 
 Corrections tirées de deux vrais extraits de TOP 25 publiés par l'IGN, voir `VALIDATION_REPORT.md`.
