@@ -35,7 +35,7 @@ export function hyst(p: Float32Array, w: number, h: number, hi: number, lo: numb
   const m = new Uint8Array(p.length); for (let i = 0; i < m.length; i++) m[i] = +(p[i] > lo); if (lo >= hi) return m;
   for (const c of components(m, w, h).C) if (c.lab === 1) { let s = 0; for (const i of c.px) if (p[i] > hi) s++; if (s < Math.max(D / 30, c.px.length * .3)) for (const i of c.px) m[i] = +(p[i] > hi); } return m;
 }
-export interface Hints { highestSpot?: number | null; seaWord?: boolean; littoral?: boolean | null; mPerPx?: number | null }
+export interface Hints { highestSpot?: number | null; seaWord?: boolean; littoral?: boolean | null; mPerPx?: number | null; rail?: (l: Pt[], conf: number) => string | null; sansDense?: boolean }
 export function analyse(g: Grid, mode: Mode, doc: DocType, hints: Hints = {}): Analysis {
   const { w, h, k } = g, n = w * h, D = Math.max(w, h), features: Feature[] = [], warnings: string[] = [], omissions: Omission[] = []; const omet = (cat: string, motif: string, n: number) => { if (n) omissions.push({ cat, motif, n }); };
   const det = mode === 'detaille', conc = mode === 'concours', sig = det ? D / 260 : conc ? D / 125 : D / 150;
@@ -79,7 +79,7 @@ export function analyse(g: Grid, mode: Mode, doc: DocType, hints: Hints = {}): A
   if (kind !== 'faible') for (let i = 0; i < n; i++) if ((S[i] === Z.ouvert || S[i] === Z.lande) && steep[i]) T[i] = S[i] === Z.lande ? Z.lande : Z.ouvertPente;
   // densité du bâti
   const bat = blur(g.line[5], w, h, sig * 1.8); let dn = 0, un = 0; for (let i = 0; i < n; i++) if (S[i] === Z.urbain) { un++; if (bat[i] > .45) dn++; }
-  const denseShare = un ? dn / un : 0; if (un > n * .03 && denseShare > .1 && denseShare < .9) for (let i = 0; i < n; i++) if (S[i] === Z.urbain && bat[i] > .45) T[i] = Z.dense;
+  const denseShare = un && !hints.sansDense ? dn / un : 0; if (un > n * .03 && denseShare > .1 && denseShare < .9) for (let i = 0; i < n; i++) if (S[i] === Z.urbain && bat[i] > .45) T[i] = Z.dense;
   const fusion: [number, number][] = [];
   // Mode Concours : les ensembles mineurs rejoignent l'ensemble voisin le plus proche par le sens, avant le tracé des limites
   if (conc) {
@@ -114,6 +114,7 @@ export function analyse(g: Grid, mode: Mode, doc: DocType, hints: Hints = {}): A
   const mref = mo.lines.map(dense), colle = (l: Pt[], r: Pt[][]) => near(l, r, D * k / 90) >= .6; horsL('route_principale', ro.lines.filter(l => colle(l, mref)), ro.p, 'Trait coloré des routes de liaison', 'tracé collé à l’autoroute, illisible à cette échelle'); ro.lines = ro.lines.filter(l => !colle(l, mref)); const rref = [...mref, ...ro.lines.map(dense)]; horsL('route_secondaire', se.lines.filter(l => colle(l, rref)), se.p, 'Trait coloré plus fin des routes secondaires', 'tracé collé à un axe plus important'); se.lines = se.lines.filter(l => !colle(l, rref));
   addL('route_principale', ro, det ? 22 : conc ? 6 : 9, 'Trait coloré des routes de liaison');
   if (det || ro.lines.length + mo.lines.length < 3) addL('route_secondaire', se, det ? 22 : conc ? 4 : 7, 'Trait coloré plus fin des routes secondaires'); else { horsL('route_secondaire', se.lines, se.p, 'Trait coloré plus fin des routes secondaires', 'les axes principaux suffisent à la démonstration'); omet('route_secondaire', 'tronçons courts, les axes principaux suffisant à la démonstration', se.courts.length + se.miettes); }
+  if (hints.rail) ra.lines = ra.lines.filter(l => { const m = hints.rail!(l, lconf(l, ra.p)); if (m) horsL('voie_ferree', [l], ra.p, 'Trait noir évoquant une voie ferrée', m); return !m; });
   addL('voie_ferree', ra, det ? 9 : 4, 'Trait noir continu à barbules des voies ferrées'); addL('cours_eau', riv, det ? 18 : conc ? 5 : 6, 'Trait bleu du réseau hydrographique');
   { const P1 = components(L, w, h), ref: Record<number, number[]> = { 1: [1, 15], 2: [2, 12], 3: [3], 4: [4], 5: [5, 6, 14], 6: [6], 7: [7] }; const per = P1.C.filter(c => ref[c.lab]).filter(c => { let s = 0; for (const i of c.px) if (ref[c.lab].includes(S[i])) s++; return s / c.px.length < .3; }), gros = per.filter(c => c.px.length > n * .0012), un = new Uint8Array(n); for (const c of gros) for (const i of c.px) un[i] = c.lab + 1;
     if (gros.length) for (const r of vectorize(un, w, h, k, 1.7, 2)) if (r.lab) { const l = r.lab - 1, q = conf({ lab: l, px: r.px }); ecarte({ cat: CAT[l][0], kind: 'zone', rings: r.rings, conf: +q.toFixed(2), method: 'segmentation', status: q < .55 ? 'incertain' : 'observe', evidence: `${CAT[l][1][0].toUpperCase() + CAT[l][1].slice(1)}.`, size: r.px.length / n }, 'surface trop petite ou trop isolée pour ce niveau de généralisation'); }

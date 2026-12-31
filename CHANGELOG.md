@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 2.2.1 (branche de relecture, non publiée)
+
+Corrections tirées de deux vrais extraits de TOP 25 publiés par l'IGN, voir `VALIDATION_REPORT.md`.
+
+- **Quadrillage de coordonnées** : il n'est plus pris pour une voie ferrée ou une rivière (toutes tailles d'image).
+- **Voie ferrée** : un trait noir de largeur constante, sans barbules, est écarté s'il est aussi mal lu ou si l'image est petite ; il reste listé dans « Écartés du croquis » avec son motif.
+- **Petites images (moins de 1 200 pixels)** : avertissement à l'accueil, dans l'onglet Vérifier et sur la feuille ; bâti, axes et cours d'eau « à confirmer » ; courbes de niveau et sentiers balisés ne deviennent plus des routes ; si le « bâti » lu est surtout de la hachure de rocher, aucun bâti n'est dessiné et l'outil le dit.
+- **Pas de ville sans preuve** : « ville » et « cœur dense » exigent une commune d'au moins 2 000 habitants (seuil Insee) ; si la commune est inconnue, une image assez grande. Le nom saisi d'une petite commune n'est plus posé sur son plus gros hameau.
+- **Cours d'eau** : « coupure à franchir » seulement si un axe dessiné le croise.
+- **Synthèse** : une route principale bien lue qui s'arrête dans la carte n'est plus oubliée.
+- Une carte sombre et boisée n'est plus refusée comme photographie.
+
 ## 2.2.0 (branche de relecture, non publiée)
 
 - **Mode Synthèse** (à choisir ; Concours reste le mode par défaut) : une thèse, puis onze figurés visibles au plus, des masses simples et des blancs volontaires. Boutons « Essentiel » et « Contexte », temps de dessin estimé.
