@@ -27,6 +27,12 @@ VAL = {
  "troyes":(4.075,48.300,"ville_moyenne","Troyes"),
  "millau":(3.080,44.100,"plateau_vallee","Millau"),
 }
+# Ajoutés après l'entraînement et le réglage : contrôle indépendant de la version 2.1
+INDEP = {
+ "le_puy":(3.885,45.045,"ville_moyenne_relief","Le Puy-en-Velay"),
+ "morlaix":(-3.830,48.580,"estuaire","Morlaix"),
+ "laon":(3.620,49.565,"ville_plaine","Laon"),
+}
 TRAIN = {
  "marseille":(5.380,43.300,"metropole","Marseille"),"toulouse":(1.440,43.600,"metropole","Toulouse"),
  "bordeaux_medoc":(-0.700,45.170,"vignoble","Pauillac"),"nantes":(-1.555,47.210,"metropole","Nantes"),
@@ -82,8 +88,8 @@ def merc(lon,lat):
     return lon*R/180, math.log(math.tan((90+lat)*math.pi/360))/math.pi*R
 def bbox(lon,lat,size=SIZE):
     x,y=merc(lon,lat); return x-size/2,y-size/2,x+size/2,y+size/2
-def split_of(k): return "test" if k in TEST else "val" if k in VAL else "train"
-ALL={**TRAIN,**VAL,**TEST}
+def split_of(k): return "indep" if k in INDEP else "test" if k in TEST else "val" if k in VAL else "train"
+ALL={**TRAIN,**VAL,**TEST,**INDEP}
 def check():
     bad=[]
     for a,(x,y,*_) in {**TEST,**VAL}.items():

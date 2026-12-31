@@ -42,7 +42,7 @@ for i in ids:
         u=((gg==c)|(pred==c))&v; 
         if (gg==c).mean()>.02: I[n]=round(float(((gg==c)&(pred==c)&v).sum()/max(1,u.sum())),2)
     li={a[6:]:round(sum(x*n for x,n in b)/sum(n for _,n in b),2) for a,b in r.items()}
-    ge=P["geo"]; W=P["W"]; true=meta[k]["mPerPx"]*1600/W; es=None if not ge else round(100*(ge["mPerPx"]/true-1),1)
+    ge=P["scaleM"]; W=P["W"]; true=meta[k]["mPerPx"]*1600/W; es=None if not ge else round(100*(ge["mPerPx"]/true-1),1)
     print(f"{i:22s} exact={acc:.2f} IoU={I} lignes={li} rappel={rc} surfaces={nz} sans_support={bad} échelle={'—' if es is None else f'{es:+}%'}")
     tot["acc"].append(acc); tot["cal"].append(es is not None); tot["bad"].append(bad); tot["nz"].append(nz)
     if es is not None: tot["es"].append(abs(es))
