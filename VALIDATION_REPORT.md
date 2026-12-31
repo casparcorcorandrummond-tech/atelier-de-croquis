@@ -5,8 +5,41 @@ Mesures du 31 décembre 2026, dans Chromium, parcours complet de l'étudiant (d�
 ## Ce que ces essais prouvent, et ce qu'ils ne prouvent pas
 
 - Ils mesurent la **lecture de la carte** par rapport à la BD TOPO. Les 36 cartes ont été lues **sans sujet saisi** : aucun chiffre ci-dessous ne mesure la qualité d'une démonstration.
-- **Vraies cartes SCAN 25 et TOP 25 : format non validé.** Aucune feuille réelle n'a pu être testée (accès restreint). « 1/25 000 » désigne ici des imitations.
+- **Vraies cartes SCAN 25 et TOP 25 : format non validé.** Aucune feuille réelle entière n'a pu être testée (accès restreint). « 1/25 000 » désigne ici des imitations, sauf dans la section « Deux vrais extraits de TOP 25 ».
 - Les seuils ont été réglés sur la validation et l'entraînement, jamais sur le test. Les cartes de test ont toutefois été regardées plus d'une fois pendant le développement ; trois territoires neufs (Le Puy-en-Velay, Morlaix, Laon) servent donc de contrôle supplémentaire.
+
+## Deux vrais extraits de TOP 25 (version 2.2.1)
+
+**Ce n'est pas une validation.** Deux images promotionnelles publiées par l'IGN, bien plus petites que les 1 200 pixels conseillés, qui ont servi à trouver **et** à régler les corrections. Elles ne disent rien d'une feuille A2 entière. Les images et les croquis qui en sont tirés ne sont pas dans le dépôt.
+
+- Lac Chambon, 448 × 401 pixels : <https://boutique.ign.fr/media/wysiwyg/top25_1.jpg> (contexte : <https://boutique.ign.fr/cartes/cartes-randonnee-france/top25-seriebleue.html>).
+- Pointe des Poulains, 634 × 879 pixels : <https://boutique.ign.fr/media/wysiwyg/extrait_top25_0822ot.jpg> (contexte : <https://boutique.ign.fr/nouvelles-top-25>).
+
+Parcours complet dans Chromium, lecture des noms comprise. Territoires saisis : Chambon-sur-Lac, Sauzon. Sujets : « Tourisme en montagne », « Tourisme et littoral ».
+
+| Constat à l'œil, carte en main | Version 2.2.0 | Version 2.2.1 |
+|---|---|---|
+| Chambon, type reconnu automatiquement | refusé : « photographie » | carte, type signalé incertain |
+| Chambon, voies ferrées inventées (Concours ; Synthèse) | 2 ; 1 | 0 ; 0 |
+| Chambon, peuplement | « Une ville étendue autour d'un cœur dense » | « Un peuplement en noyaux séparés » |
+| Chambon, nom de la commune posé sur un hameau | oui | non |
+| Chambon, route principale au nord du lac | dessinée | dessinée |
+| Poulains, voies ferrées inventées (Concours) | 2 | 0 |
+| Poulains, rivière inventée (Synthèse) | 1, « coupure à franchir » | 0 |
+| Poulains, bâti inventé sur les rochers | 3 surfaces, un « pôle principal » | 0 |
+| Poulains, route réelle (Synthèse) | absente | dessinée, à confirmer |
+
+Causes trouvées : le **quadrillage de coordonnées** lu comme voie ferrée ou rivière, des chemins noirs lus comme rails, des hachures de rocher lues comme bâti, des courbes de niveau orangées lues comme routes.
+
+**Ce qui reste faux ou manquant sur ces extraits**
+
+- Poulains, Synthèse : 3 figurés seulement, loin des 8 à 11 visés. L'outil s'abstient au lieu de remplir : le hameau de l'est, le phare, le fort, le musée et le golf manquent, et le croquis le dit pour le bâti.
+- Aucun pictogramme touristique (camping, baignade, voile, musée, GR) n'est lu : le sujet « tourisme » reste mal servi.
+- Chambon : noms mal lus (« Base noutiqua ») ; campings et village de vacances confondus avec du bâti ordinaire ; « petites eaux morcelées » à vérifier ; en Concours, la zone humide de l'ouest est dessinée comme un plan d'eau et la route du nord présente une courte coupure.
+- Poulains : « espace ouvert, probablement agricole » n'est pas établi par la carte (landes possibles) ; la plage de Petit Donnant manque.
+- Sur une grande image, les hachures de rocher peuvent encore devenir du bâti : la règle, essayée sur l'imitation de Grenoble, y effaçait un quart du bâti réel ; elle est donc réservée aux petites images.
+
+**Non-régression, 24 cartes du dépôt (21 Plan IGN, 3 imitations), 2.2.0 contre 2.2.1** : en Concours, mêmes longueurs de réseaux, mêmes légendes et mêmes titres sur les 24. En Synthèse, longueurs de routes, rails et cours d'eau inchangées ; seuls des libellés changent (« coupure à franchir » retirée quand aucun axe dessiné ne croise le cours d'eau, pôle sans nom). Six de ces cartes réduites à 800 pixels : routes du Plan IGN toutes gardées, mais une partie de la voie ferrée de Grenoble (0,40 à 0,26 largeur de carte) et de l'imitation de Boulogne, ainsi que plus de la moitié des routes de cette imitation en Concours, passent dans les objets écartés. `ml/score.py` n'a pas été relancé : les données BD TOPO ne sont pas dans le dépôt.
 
 ## Version 2.0 et version 2.1, mode Concours
 

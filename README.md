@@ -11,7 +11,7 @@ L'outil vise les exigences des épreuves de géographie, sans validation à ce j
 
 ## Limites principales
 
-- Les SCAN 25 et TOP 25 (accès restreint) ne sont **pas validés** : aucune vraie feuille n'a été testée, les essais portent sur le Plan IGN et sur des imitations de cartes au 1/25 000.
+- Les SCAN 25 et TOP 25 (accès restreint) ne sont **pas validés** : aucune vraie feuille entière n'a été testée. Les essais portent sur le Plan IGN, sur des imitations de cartes au 1/25 000 et sur deux petits extraits de TOP 25 publiés par l'IGN (448 × 401 et 634 × 879 pixels).
 - L'échelle n'est affichée que si les noms de communes permettent de la calculer ; sinon, l'outil guide un calage en deux clics.
 - Les photographies aériennes ne sont pas prises en charge : le modèle entraîné confond parfois mer et terre.
 - Les cartes anciennes sont lues moins sûrement.

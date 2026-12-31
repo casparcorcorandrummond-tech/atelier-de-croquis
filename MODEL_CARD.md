@@ -18,7 +18,7 @@
 
 ## Limites
 
-- **SCAN 25 et TOP 25 jamais vus** : les scores synthétiques ne prouvent rien sur ces cartes.
+- **SCAN 25 et TOP 25 jamais vus à l'entraînement** : sur deux petits extraits réels, le modèle a pris le quadrillage pour une voie ferrée et une rivière, des rochers pour du bâti et des courbes de niveau pour des routes. Des témoins mesurés sur les pixels (`src/recognition/temoins.ts`) corrigent une partie de ces erreurs ; les scores synthétiques ne prouvent rien sur ces cartes.
 - Confusions connues : forêt et bois urbains, espaces ouverts et friches des zones portuaires, seuil de pente de 20 %, tronçons de voie ferrée manqués.
 - Cartes anciennes : expérimental, non mesuré.
 
