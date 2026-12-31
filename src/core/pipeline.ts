@@ -1,4 +1,6 @@
 /** Enchaînement complet : image -> grille -> toponymes -> calage -> analyse -> interprétation -> projet. */
+import { inPoly } from './geom';
+import { synthese } from '../reasoning/synthese';
 import type { DocType, Feature, Georef, Grid, Mode, Project, Pt } from './types';
 import { analyse, type Analysis } from '../reasoning/analyse';
 import { interpret, de } from '../reasoning/interpret';
@@ -27,7 +29,8 @@ export async function recognise(cv: HTMLCanvasElement, want: DocType | 'auto', o
 }
 const HYD = new Map(RIVERS.map(r => [norm(r), r])); const REL = /^(mont|montagne|massif|plateau|for[êe]t|bois|pic|pointe|aiguille|col|crête|cap|île|presqu'île|puy|ballon|val|vallée|marais|dunes?)\b/i, SEA = /^(baie|anse|golfe|rade|mer|manche|océan|pertuis|estuaire|étang|lac|bassin)\b/i;
 export interface BuildOpt { mode: Mode; place: string; subject: string; geo?: Georef | null; source?: string; author?: string }
-export async function build(raw: Raw, o: BuildOpt): Promise<{ project: Project; analysis: Analysis; matches: Match[] }> {
+export async function build(raw: Raw, opt: BuildOpt): Promise<{ project: Project; analysis: Analysis; matches: Match[] }> {
+  const syn = opt.mode === 'synthese', o: BuildOpt = syn ? { ...opt, mode: 'concours' } : opt; // la synthèse part du même relevé que le mode Concours
   const { grid, words, W, H } = raw, D = Math.max(W, H), photo = raw.doc === 'photo', all = await communes().catch(() => [] as Commune[]), declared = findPlace(o.place, all);
   const text: Named[] = words.filter(w => !w.num && !w.blue && w.conf > .4).sort((a, b) => b.h - a.h);
   const ident = declared ? null : identify(text, all), known = declared ?? ident?.c ?? null; let gr = o.geo !== undefined ? (o.geo ? { geo: o.geo, matches: [] as Match[] } : null) : (declared && georeference(text, all, W, H, declared, .07)) || georeference(text, all, W, H, null) || (ident && georeference(text, all, W, H, ident.c, .08)); const geo = gr?.geo ?? null, fiable = calageFiable(geo);
@@ -64,7 +67,10 @@ export async function build(raw: Raw, o: BuildOpt): Promise<{ project: Project; 
   else if (river && bySur) { const l = F.filter(f => f.cat === 'cours_eau' && !f.hidden).sort((a, b) => (b.size || 0) - (a.size || 0))[0], z = F.filter(f => f.cat === 'plan_eau').sort((a, b) => (b.size || 0) - (a.size || 0))[0], { innerPoint } = await import('./geom'), p = z ? innerPoint(z.rings).p : l && along(l.rings[0], .5).p; if (p) push(p, river, 'eau', 5e6, 4, 'interprete', 'referentiel', .7, `Nom déduit des communes riveraines (${bySur[1].slice(0, 3).join(', ')}) : à vérifier sur la carte.`); }
   const ms = F.filter(f => f.cat === 'mer').sort((a, b) => (b.size || 0) - (a.size || 0))[0]; if (ms) { const { innerPoint } = await import('./geom'); const ip = innerPoint(ms.rings); if (ip.r > D * .03) push(ip.p, seaName || 'Mer', 'eau', 4e6, 0, seaName ? 'observe' : 'interprete', seaName ? 'ocr' : 'segmentation', .8, seaName ? 'Nom lu sur la carte.' : 'Vaste surface bleue ouverte sur le bord de la carte.', true); }
   words.filter(w => w.conf > .85 && !w.num && !w.part && /^[\p{L}][\p{L}'’ -]+\p{L}$/u.test(w.text) && w.text.length > 6 && w.text.length < 34 && (REL.test(w.text) || SEA.test(w.text))).sort((a, b) => b.h - a.h).slice(0, det ? 9 : 4).forEach(w => push([w.x, w.y], w.text, SEA.test(w.text) ? 'eau' : 'relief', 2e5 + w.h, 0, w.conf > .88 ? 'observe' : 'incertain', 'ocr', w.conf, 'Toponyme lu sur la carte : orthographe à contrôler.', true));
-  P.features.push(...placeLabels(P, L, det ? 26 : 12).map(({ p, i }): Feature => ({ id: uid(), cat: 'toponyme', kind: 'label', rings: [[p]], conf: +meta[i].conf.toFixed(2), method: meta[i].method, status: meta[i].status, evidence: meta[i].ev, name: L[i].name, style: L[i].style, size: L[i].style === 'commune' && L[i].prio < 1e6 ? .82 : 1 })));
+  if (syn) { Object.assign(P, synthese(P, A.m, river, mainName).project); /* noms utiles à la démonstration : pôles dessinés, eau, mer, un relief */
+    const D8 = P.features.filter(f => !f.hidden && f.kind === 'point' && f.name).map(f => f.name!), rv = P.features.find(f => f.cat === 'syn_riviere' && !f.hidden), garde = L.map((l, i) => D8.includes(l.name) || l.name === river && !!rv || l.style === 'eau' && l.name !== river || l.style === 'relief' && meta[i].conf > .9 && P.features.some(f => !f.hidden && (f.cat === 'syn_relief' || f.cat === 'syn_foret') && inPoly(l.p, f.rings))); let rel = 0;
+    for (let i = L.length - 1; i >= 0; i--) if (!garde[i]) { L.splice(i, 1); meta.splice(i, 1); } for (let i = 0; i < L.length; i++) if (L[i].style === 'relief' && rel++) { L.splice(i, 1); meta.splice(i--, 1); } else if (L[i].name === river && rv) L[i].p = along(rv.rings[0], .3).p; else if (L[i].style === 'commune' && L[i].prio < 1e7) L[i].r += 3; }
+  P.features.push(...placeLabels(P, L, det ? 26 : syn ? 9 : 12).map(({ p, i }): Feature => ({ id: uid(), cat: 'toponyme', kind: 'label', rings: [[p]], conf: +meta[i].conf.toFixed(2), method: meta[i].method, status: meta[i].status, evidence: meta[i].ev, name: L[i].name, style: L[i].style, size: L[i].style === 'commune' && L[i].prio < 1e6 ? .82 : 1 })));
   if (!P.source) P.source = photo ? 'photographie aérienne ou satellite fournie (à préciser)' : 'carte topographique fournie (à préciser)';
   return { project: P, analysis: A, matches: gr?.matches ?? [] };
 }
